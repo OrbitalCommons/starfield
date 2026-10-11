@@ -58,6 +58,7 @@ memmap2 = "0.9"
 uom = "0.37.0"
 sgp4 = "2.3.0"
 tempfile = { version = "3.8", optional = true }
+vsop87 = { version = "3", optional = true }  # Kernel-free planets (`analytic`)
 
 
 # Browser consumers supply data as bytes instead of using the native downloader.
@@ -86,3 +87,10 @@ python-tests = ["pyo3", "anyhow"]
 # profiles, and isophote shape series. Gated behind a feature so consumers
 # that only need positions/magnitudes don't pay for the larger trait surface.
 photometry = []
+# Kernel-free analytic ephemeris (VSOP87E planets, Meeus ELP-2000/82 Moon,
+# Meeus Pluto) implementing `positions::Ephemeris`; see `analyticlib`.
+analytic = ["dep:vsop87"]
+
+[[example]]
+name = "analytic_sky"
+required-features = ["analytic"]

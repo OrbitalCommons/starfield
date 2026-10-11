@@ -8,6 +8,8 @@ use std::path::Path;
 use thiserror::Error;
 
 pub mod almanac;
+#[cfg(feature = "analytic")]
+pub mod analyticlib;
 pub mod catalogs;
 pub mod celestial;
 pub mod constants;

@@ -18,6 +18,7 @@ starfield-core = { version = "=0.18.2", path = "../core", default-features = fal
 default = ["datastore"]
 datastore = ["starfield-core/datastore"]
 photometry = ["starfield-core/photometry"]
+analytic = ["starfield-core/analytic"]
 python-tests = ["starfield-core/python-tests", "dep:pyo3", "dep:anyhow"]
 catalogs = ["gaia", "gaia-extended", "bright-galaxies", "hipparcos", "mast", "nsa"]
 jpl = ["horizons", "sbdb", "mpc", "rubin"]

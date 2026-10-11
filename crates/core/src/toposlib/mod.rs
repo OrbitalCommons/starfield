@@ -31,8 +31,7 @@ pub use scalar::{
 use crate::constants::{
     AU_M, DAY_S, EARTH_ANGVEL, EARTH_RADIUS, IERS_2010_INVERSE_EARTH_FLATTENING,
 };
-use crate::jplephem_ext::SpiceKernelExt;
-use crate::positions::{Position, PositionKind};
+use crate::positions::{Ephemeris, Position, PositionKind};
 use crate::time::Time;
 
 /// An Earth ellipsoid model used for geodetic-to-geocentric conversion.
@@ -130,13 +129,13 @@ impl GeographicPosition {
     ///
     /// Rotates the ITRS position into GCRS using the C^T matrix, then adds
     /// Earth's barycentric position to get the observer's SSB position.
-    pub fn at(
+    pub fn at<E: Ephemeris + ?Sized>(
         &self,
         time: &Time,
-        kernel: &mut crate::jplephem::kernel::SpiceKernel,
+        kernel: &mut E,
     ) -> crate::jplephem::errors::Result<Position> {
         // Get Earth's barycentric position
-        let earth = kernel.at("earth", time)?;
+        let earth = kernel.body_at("earth", time)?;
 
         // Rotate ITRS → GCRS
         let ct = time.ct_matrix();

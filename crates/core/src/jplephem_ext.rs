@@ -8,8 +8,9 @@
 //! ```
 
 use crate::jplephem::kernel::SpiceKernel;
+use crate::jplephem::spk::jd_to_seconds;
 use crate::jplephem::PlanetState;
-use crate::positions::Position;
+use crate::positions::{Ephemeris, Position};
 use crate::time::Time;
 use nalgebra::Vector3;
 
@@ -64,5 +65,23 @@ impl SpiceKernelExt for SpiceKernel {
             state.velocity,
             vf.target_id,
         ))
+    }
+}
+
+impl Ephemeris for SpiceKernel {
+    /// The chain of `(center, target)` segments from the SSB to the body.
+    type Body = Vec<(i32, i32)>;
+
+    fn resolve(&self, name: &str) -> crate::jplephem::errors::Result<(i32, Self::Body)> {
+        let vf = self.get(name)?;
+        Ok((vf.target_id, vf.chain))
+    }
+
+    fn state_km(
+        &mut self,
+        body: &Self::Body,
+        tdb_jd: f64,
+    ) -> crate::jplephem::errors::Result<(Vector3<f64>, Vector3<f64>)> {
+        self.compute_chain_pub(body, jd_to_seconds(tdb_jd))
     }
 }
