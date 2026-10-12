@@ -226,6 +226,10 @@ impl Ephemeris for AnalyticEphemeris {
         let (position, velocity) = body.state_au(tdb_jd)?;
         Ok((position * AU_KM, velocity * AU_KM / DAY_S))
     }
+
+    fn position_km(&mut self, body: &AnalyticBody, tdb_jd: f64) -> Result<Vector3<f64>> {
+        Ok(body.position_au(tdb_jd)? * AU_KM)
+    }
 }
 
 fn earth_position(jd_tdb: f64) -> Vector3<f64> {

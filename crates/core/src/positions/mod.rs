@@ -82,6 +82,15 @@ pub trait Ephemeris {
         tdb_jd: f64,
     ) -> crate::jplephem::errors::Result<(Vector3<f64>, Vector3<f64>)>;
 
+    /// Position (km) only. Override when velocity costs extra evaluations.
+    fn position_km(
+        &mut self,
+        body: &Self::Body,
+        tdb_jd: f64,
+    ) -> crate::jplephem::errors::Result<Vector3<f64>> {
+        Ok(self.state_km(body, tdb_jd)?.0)
+    }
+
     /// Barycentric [`Position`] of the named body at `time`, in AU and AU/day.
     fn body_at(&mut self, name: &str, time: &Time) -> crate::jplephem::errors::Result<Position> {
         let (id, body) = self.resolve(name)?;
@@ -190,7 +199,8 @@ impl Position {
         let (target_id, target_body) = kernel.resolve(target_name)?;
 
         // Initial target position at observation time
-        let (mut target_pos_km, mut target_vel_km_s) = kernel.state_km(&target_body, time.tdb())?;
+        let mut target_pos_km = kernel.position_km(&target_body, time.tdb())?;
+        let mut target_tdb = time.tdb();
 
         let observer_pos_km = self.position * AU_KM;
 
@@ -206,6 +216,7 @@ impl Position {
             if delta.abs() < LIGHT_TIME_EPSILON {
                 // Converged — compute final relative position
                 let rel_pos_km = target_pos_km - observer_pos_km;
+                let (_, target_vel_km_s) = kernel.state_km(&target_body, target_tdb)?;
                 let rel_vel_km_s = target_vel_km_s - self.velocity * AU_KM / DAY_S;
 
                 return Ok(Position {
@@ -229,9 +240,8 @@ impl Position {
 
             // Recompute target position at retarded time
             let retarded_tdb = time.tdb() - light_time;
-            let (pos, vel) = kernel.state_km(&target_body, retarded_tdb)?;
-            target_pos_km = pos;
-            target_vel_km_s = vel;
+            target_pos_km = kernel.position_km(&target_body, retarded_tdb)?;
+            target_tdb = retarded_tdb;
             distance_km = (target_pos_km - observer_pos_km).norm();
             light_time0 = light_time;
         }
@@ -276,7 +286,7 @@ impl Position {
                 };
 
                 if let Ok((_, body)) = kernel.resolve(deflector_name_for_kernel) {
-                    if let Ok((defl_pos_km, _)) = kernel.state_km(&body, time.tdb()) {
+                    if let Ok(defl_pos_km) = kernel.position_km(&body, time.tdb()) {
                         let deflector_pos_au = Vector3::new(
                             defl_pos_km.x / AU_KM,
                             defl_pos_km.y / AU_KM,
