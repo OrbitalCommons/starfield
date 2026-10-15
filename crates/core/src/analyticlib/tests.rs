@@ -176,3 +176,29 @@ fn emb_sits_between_earth_and_moon() {
     );
     assert!((emb - earth).normalize().dot(&(moon - earth).normalize()) > 1.0 - 1e-12);
 }
+
+#[test]
+fn memo_hits_match_fresh_evaluations() {
+    let mut eph = AnalyticEphemeris::new();
+    let bodies = [
+        AnalyticBody::Earth,
+        AnalyticBody::Sun,
+        AnalyticBody::Moon,
+        AnalyticBody::Jupiter,
+        AnalyticBody::Saturn,
+        AnalyticBody::Pluto,
+    ];
+    for i in 0..40 {
+        let jd = 2_451_545.0 + (i % 7) as f64 * 3.25;
+        for body in bodies {
+            let (p, v) = eph.state_km(&body, jd).unwrap();
+            let (fresh_p, fresh_v) = body.state_au(jd).unwrap();
+            assert_eq!(p, fresh_p * AU_KM);
+            assert_eq!(v, fresh_v * AU_KM / DAY_S);
+            assert_eq!(
+                eph.position_km(&body, jd).unwrap(),
+                body.position_au(jd).unwrap() * AU_KM
+            );
+        }
+    }
+}

@@ -22,8 +22,8 @@
 //!
 //! * Sun, Mercury–Neptune and the Earth: VSOP87E (Bretagnon & Francou 1988),
 //!   barycentric and referred to the dynamical ecliptic and equinox of J2000,
-//!   evaluated by the [`vsop87`] crate. The outer planets are their system
-//!   barycentres, as in VSOP87 itself.
+//!   with the coefficient tables of the `vsop87` crate. The outer planets are
+//!   their system barycentres, as in VSOP87 itself.
 //! * Moon: the truncated ELP-2000/82 of Meeus, chapter 47 ([`moon`]),
 //!   geocentric on the mean ecliptic of date and added to the VSOP87E Earth.
 //! * Pluto: the Meeus chapter 37 series ([`pluto`]), heliocentric J2000 and
@@ -40,7 +40,10 @@
 //! date and the ICRS frame bias, i.e. the inverse of the chain [`Time::m_matrix`]
 //! applies.
 //!
-//! Velocities are central differences of the series over ±[`VELOCITY_STEP_DAYS`].
+//! VSOP87E velocities are the exact time derivative of the series, summed
+//! term by term in the same pass as the position. The Moon and Pluto add a
+//! central difference of their (short) Meeus series over
+//! ±[`VELOCITY_STEP_DAYS`] to the analytic Earth or Sun velocity.
 //!
 //! # Accuracy
 //!
@@ -63,10 +66,11 @@
 //!
 //! # Cost
 //!
-//! Every state evaluates the full VSOP87E series three times (for the
-//! velocity); light-time iterations and deflectors need positions only, and
-//! the Earth and the deflectors are memoised per TDB instant, so observing
-//! several bodies at one instant pays for the observer and deflectors once.
+//! A state is one pass over the VSOP87E terms (a cosine and a sine each); a
+//! position is one pass of cosines. Light-time iterations and deflectors need
+//! positions only, and the Earth and the deflectors are memoised per TDB
+//! instant, so observing several bodies at one instant pays for the observer
+//! and deflectors once.
 //!
 //! [`Position::observe`]: crate::positions::Position::observe
 //! [`Position::apparent`]: crate::positions::Position::apparent
@@ -76,6 +80,7 @@
 
 pub mod moon;
 pub mod pluto;
+mod vsop87e;
 
 use nalgebra::Vector3;
 
@@ -146,33 +151,30 @@ impl AnalyticBody {
         })
     }
 
+    /// The VSOP87E series of this body, if it has one of its own.
+    fn series(self) -> Option<&'static vsop87e::Series> {
+        Some(match self {
+            Self::Sun => &vsop87e::SUN,
+            Self::Mercury => &vsop87e::MERCURY,
+            Self::Venus => &vsop87e::VENUS,
+            Self::Earth => &vsop87e::EARTH,
+            Self::Mars => &vsop87e::MARS,
+            Self::Jupiter => &vsop87e::JUPITER,
+            Self::Saturn => &vsop87e::SATURN,
+            Self::Uranus => &vsop87e::URANUS,
+            Self::Neptune => &vsop87e::NEPTUNE,
+            _ => return None,
+        })
+    }
+
     /// Barycentric ICRS position in AU at the TDB Julian date `jd_tdb`.
     pub fn position_au(self, jd_tdb: f64) -> Result<Vector3<f64>> {
-        Ok(match self {
-            Self::SolarSystemBarycenter => Vector3::zeros(),
-            Self::Sun => vsop87_to_icrs(vsop87::vsop87e::sun(jd_tdb)),
-            Self::Mercury => vsop87_to_icrs(vsop87::vsop87e::mercury(jd_tdb)),
-            Self::Venus => vsop87_to_icrs(vsop87::vsop87e::venus(jd_tdb)),
-            Self::Earth => vsop87_to_icrs(vsop87::vsop87e::earth(jd_tdb)),
-            Self::Moon => earth_position(jd_tdb) + geocentric_moon_au(jd_tdb),
-            Self::EarthMoonBarycenter => {
-                earth_position(jd_tdb) + geocentric_moon_au(jd_tdb) / (1.0 + EARTH_MOON_MASS_RATIO)
-            }
-            Self::Mars => vsop87_to_icrs(vsop87::vsop87e::mars(jd_tdb)),
-            Self::Jupiter => vsop87_to_icrs(vsop87::vsop87e::jupiter(jd_tdb)),
-            Self::Saturn => vsop87_to_icrs(vsop87::vsop87e::saturn(jd_tdb)),
-            Self::Uranus => vsop87_to_icrs(vsop87::vsop87e::uranus(jd_tdb)),
-            Self::Neptune => vsop87_to_icrs(vsop87::vsop87e::neptune(jd_tdb)),
-            Self::Pluto => Self::Sun.position_au(jd_tdb)? + heliocentric_pluto_au(jd_tdb)?,
-        })
+        AnalyticEphemeris::new().position(self, jd_tdb)
     }
 
     /// Barycentric ICRS position (AU) and velocity (AU/day) at `jd_tdb`.
     pub fn state_au(self, jd_tdb: f64) -> Result<(Vector3<f64>, Vector3<f64>)> {
-        let h = VELOCITY_STEP_DAYS;
-        let position = self.position_au(jd_tdb)?;
-        let velocity = (self.position_au(jd_tdb + h)? - self.position_au(jd_tdb - h)?) / (2.0 * h);
-        Ok((position, velocity))
+        AnalyticEphemeris::new().state(self, jd_tdb)
     }
 }
 
@@ -257,7 +259,11 @@ impl AnalyticEphemeris {
                 let heliocentric = heliocentric_pluto_au(tdb)?;
                 self.position(AnalyticBody::Sun, tdb)? + heliocentric
             }
-            _ => body.position_au(tdb)?,
+            AnalyticBody::SolarSystemBarycenter => Vector3::zeros(),
+            _ => match body.series() {
+                Some(series) => vsop87_to_icrs(series.position(tdb)),
+                None => unreachable!("every other body has a VSOP87E series"),
+            },
         };
         if Self::memoised(body) {
             self.remember(Memo {
@@ -280,9 +286,35 @@ impl AnalyticEphemeris {
         {
             return Ok((*position, *velocity));
         }
-        let h = VELOCITY_STEP_DAYS;
-        let position = self.position(body, tdb)?;
-        let velocity = (self.position(body, tdb + h)? - self.position(body, tdb - h)?) / (2.0 * h);
+        let (position, velocity) = match body {
+            AnalyticBody::Moon => {
+                let (earth, earth_velocity) = self.state(AnalyticBody::Earth, tdb)?;
+                let geocentric = geocentric_moon_au(tdb);
+                let rate = central_difference(|t| Ok(geocentric_moon_au(t)), tdb)?;
+                (earth + geocentric, earth_velocity + rate)
+            }
+            AnalyticBody::EarthMoonBarycenter => {
+                let (earth, earth_velocity) = self.state(AnalyticBody::Earth, tdb)?;
+                let scale = 1.0 + EARTH_MOON_MASS_RATIO;
+                let geocentric = geocentric_moon_au(tdb);
+                let rate = central_difference(|t| Ok(geocentric_moon_au(t)), tdb)?;
+                (earth + geocentric / scale, earth_velocity + rate / scale)
+            }
+            AnalyticBody::Pluto => {
+                let heliocentric = heliocentric_pluto_au(tdb)?;
+                let rate = central_difference(heliocentric_pluto_au, tdb)?;
+                let (sun, sun_velocity) = self.state(AnalyticBody::Sun, tdb)?;
+                (sun + heliocentric, sun_velocity + rate)
+            }
+            AnalyticBody::SolarSystemBarycenter => (Vector3::zeros(), Vector3::zeros()),
+            _ => match body.series() {
+                Some(series) => {
+                    let (position, velocity) = series.state(tdb);
+                    (vsop87_to_icrs(position), vsop87_to_icrs(velocity))
+                }
+                None => unreachable!("every other body has a VSOP87E series"),
+            },
+        };
         if Self::memoised(body) {
             self.remember(Memo {
                 body,
@@ -327,8 +359,13 @@ impl Ephemeris for AnalyticEphemeris {
     }
 }
 
-fn earth_position(jd_tdb: f64) -> Vector3<f64> {
-    vsop87_to_icrs(vsop87::vsop87e::earth(jd_tdb))
+/// Central difference of `f` over ±[`VELOCITY_STEP_DAYS`], per day.
+fn central_difference(
+    f: impl Fn(f64) -> Result<Vector3<f64>>,
+    jd_tdb: f64,
+) -> Result<Vector3<f64>> {
+    let h = VELOCITY_STEP_DAYS;
+    Ok((f(jd_tdb + h)? - f(jd_tdb - h)?) / (2.0 * h))
 }
 
 /// The Meeus Pluto relative to the Sun, in ICRS AU; an error outside 1885–2099.
@@ -346,11 +383,11 @@ fn heliocentric_pluto_au(jd_tdb: f64) -> Result<Vector3<f64>> {
 
 /// Rotate VSOP87 J2000 dynamical-ecliptic coordinates to the FK5 equator,
 /// with the matrix published alongside VSOP87 (Bretagnon & Francou 1988).
-fn vsop87_to_icrs(c: vsop87::RectangularCoordinates) -> Vector3<f64> {
+fn vsop87_to_icrs([x, y, z]: [f64; 3]) -> Vector3<f64> {
     Vector3::new(
-        c.x + 0.000_000_440_360 * c.y - 0.000_000_190_919 * c.z,
-        -0.000_000_479_966 * c.x + 0.917_482_137_087 * c.y - 0.397_776_982_902 * c.z,
-        0.397_776_982_902 * c.y + 0.917_482_137_087 * c.z,
+        x + 0.000_000_440_360 * y - 0.000_000_190_919 * z,
+        -0.000_000_479_966 * x + 0.917_482_137_087 * y - 0.397_776_982_902 * z,
+        0.397_776_982_902 * y + 0.917_482_137_087 * z,
     )
 }
 
