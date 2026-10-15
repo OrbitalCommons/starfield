@@ -64,8 +64,9 @@
 //! # Cost
 //!
 //! Every state evaluates the full VSOP87E series three times (for the
-//! velocity), so one apparent planet — light-time iterations plus the Sun,
-//! Jupiter and Saturn deflectors — costs about 3.5 ms in a release build.
+//! velocity); light-time iterations and deflectors need positions only, and
+//! the Earth and the deflectors are memoised per TDB instant, so observing
+//! several bodies at one instant pays for the observer and deflectors once.
 //!
 //! [`Position::observe`]: crate::positions::Position::observe
 //! [`Position::apparent`]: crate::positions::Position::apparent
@@ -162,19 +163,7 @@ impl AnalyticBody {
             Self::Saturn => vsop87_to_icrs(vsop87::vsop87e::saturn(jd_tdb)),
             Self::Uranus => vsop87_to_icrs(vsop87::vsop87e::uranus(jd_tdb)),
             Self::Neptune => vsop87_to_icrs(vsop87::vsop87e::neptune(jd_tdb)),
-            Self::Pluto => {
-                if !(pluto::VALID_FROM_JD..=pluto::VALID_TO_JD).contains(&jd_tdb) {
-                    return Err(JplephemError::OutOfRangeError {
-                        jd: jd_tdb,
-                        start_jd: pluto::VALID_FROM_JD,
-                        end_jd: pluto::VALID_TO_JD,
-                    });
-                }
-                let (lon, lat, r) = pluto::heliocentric_ecliptic_j2000(jd_tdb);
-                let heliocentric =
-                    *crate::framelib::ECLIPJ2000_MATRIX_INV * spherical_to_cartesian(lon, lat, r);
-                Self::Sun.position_au(jd_tdb)? + heliocentric
-            }
+            Self::Pluto => Self::Sun.position_au(jd_tdb)? + heliocentric_pluto_au(jd_tdb)?,
         })
     }
 
@@ -187,16 +176,122 @@ impl AnalyticBody {
     }
 }
 
+/// Number of memoised series evaluations [`AnalyticEphemeris`] keeps.
+const MEMO_SLOTS: usize = 16;
+
+/// One memoised barycentric evaluation, keyed by body and exact TDB.
+#[derive(Debug, Clone, Copy)]
+struct Memo {
+    body: AnalyticBody,
+    tdb_bits: u64,
+    position: Vector3<f64>,
+    velocity: Option<Vector3<f64>>,
+}
+
 /// Kernel-free [`Ephemeris`] for the Sun, Moon, planets and Pluto.
+///
+/// It memoises the Earth and the deflectors (Sun, Jupiter, Saturn) by exact
+/// TDB, so the observer, the light-deflecting bodies and the Earth inside the
+/// Moon are evaluated once per instant however many targets are observed. A
+/// hit returns the stored value, so results are bit-identical to an
+/// uncached evaluation. The memo is plain data behind `&mut self`, so the
+/// type stays `Send + Sync`; give each thread its own ephemeris.
 ///
 /// See the [module documentation](self) for sources, frames and accuracy.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct AnalyticEphemeris;
+pub struct AnalyticEphemeris {
+    memo: [Option<Memo>; MEMO_SLOTS],
+    next_slot: usize,
+}
 
 impl AnalyticEphemeris {
-    /// Create the ephemeris. It holds no data; every call evaluates the series.
+    /// Create the ephemeris with an empty memo.
     pub fn new() -> Self {
-        Self
+        Self::default()
+    }
+
+    fn memoised(body: AnalyticBody) -> bool {
+        matches!(
+            body,
+            AnalyticBody::Earth | AnalyticBody::Sun | AnalyticBody::Jupiter | AnalyticBody::Saturn
+        )
+    }
+
+    fn recall(&self, body: AnalyticBody, tdb: f64) -> Option<&Memo> {
+        let bits = tdb.to_bits();
+        self.memo
+            .iter()
+            .flatten()
+            .find(|m| m.body == body && m.tdb_bits == bits)
+    }
+
+    fn remember(&mut self, memo: Memo) {
+        let slot = self
+            .memo
+            .iter()
+            .position(
+                |m| matches!(m, Some(m) if m.body == memo.body && m.tdb_bits == memo.tdb_bits),
+            )
+            .unwrap_or_else(|| {
+                let slot = self.next_slot;
+                self.next_slot = (slot + 1) % MEMO_SLOTS;
+                slot
+            });
+        self.memo[slot] = Some(memo);
+    }
+
+    /// Barycentric ICRS position in AU, through the memo.
+    fn position(&mut self, body: AnalyticBody, tdb: f64) -> Result<Vector3<f64>> {
+        if let Some(m) = self.recall(body, tdb) {
+            return Ok(m.position);
+        }
+        let position = match body {
+            AnalyticBody::Moon => {
+                self.position(AnalyticBody::Earth, tdb)? + geocentric_moon_au(tdb)
+            }
+            AnalyticBody::EarthMoonBarycenter => {
+                self.position(AnalyticBody::Earth, tdb)?
+                    + geocentric_moon_au(tdb) / (1.0 + EARTH_MOON_MASS_RATIO)
+            }
+            AnalyticBody::Pluto => {
+                let heliocentric = heliocentric_pluto_au(tdb)?;
+                self.position(AnalyticBody::Sun, tdb)? + heliocentric
+            }
+            _ => body.position_au(tdb)?,
+        };
+        if Self::memoised(body) {
+            self.remember(Memo {
+                body,
+                tdb_bits: tdb.to_bits(),
+                position,
+                velocity: None,
+            });
+        }
+        Ok(position)
+    }
+
+    /// Barycentric ICRS position (AU) and velocity (AU/day), through the memo.
+    fn state(&mut self, body: AnalyticBody, tdb: f64) -> Result<(Vector3<f64>, Vector3<f64>)> {
+        if let Some(Memo {
+            position,
+            velocity: Some(velocity),
+            ..
+        }) = self.recall(body, tdb)
+        {
+            return Ok((*position, *velocity));
+        }
+        let h = VELOCITY_STEP_DAYS;
+        let position = self.position(body, tdb)?;
+        let velocity = (self.position(body, tdb + h)? - self.position(body, tdb - h)?) / (2.0 * h);
+        if Self::memoised(body) {
+            self.remember(Memo {
+                body,
+                tdb_bits: tdb.to_bits(),
+                position,
+                velocity: Some(velocity),
+            });
+        }
+        Ok((position, velocity))
     }
 }
 
@@ -223,17 +318,30 @@ impl Ephemeris for AnalyticEphemeris {
         body: &AnalyticBody,
         tdb_jd: f64,
     ) -> Result<(Vector3<f64>, Vector3<f64>)> {
-        let (position, velocity) = body.state_au(tdb_jd)?;
+        let (position, velocity) = self.state(*body, tdb_jd)?;
         Ok((position * AU_KM, velocity * AU_KM / DAY_S))
     }
 
     fn position_km(&mut self, body: &AnalyticBody, tdb_jd: f64) -> Result<Vector3<f64>> {
-        Ok(body.position_au(tdb_jd)? * AU_KM)
+        Ok(self.position(*body, tdb_jd)? * AU_KM)
     }
 }
 
 fn earth_position(jd_tdb: f64) -> Vector3<f64> {
     vsop87_to_icrs(vsop87::vsop87e::earth(jd_tdb))
+}
+
+/// The Meeus Pluto relative to the Sun, in ICRS AU; an error outside 1885–2099.
+fn heliocentric_pluto_au(jd_tdb: f64) -> Result<Vector3<f64>> {
+    if !(pluto::VALID_FROM_JD..=pluto::VALID_TO_JD).contains(&jd_tdb) {
+        return Err(JplephemError::OutOfRangeError {
+            jd: jd_tdb,
+            start_jd: pluto::VALID_FROM_JD,
+            end_jd: pluto::VALID_TO_JD,
+        });
+    }
+    let (lon, lat, r) = pluto::heliocentric_ecliptic_j2000(jd_tdb);
+    Ok(*crate::framelib::ECLIPJ2000_MATRIX_INV * spherical_to_cartesian(lon, lat, r))
 }
 
 /// Rotate VSOP87 J2000 dynamical-ecliptic coordinates to the FK5 equator,
