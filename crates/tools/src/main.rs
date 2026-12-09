@@ -247,6 +247,7 @@ fn release_label<R: GaiaRelease>() -> &'static str {
         starfield_catalogs::gaia::Release::Dr1 => "DR1",
         starfield_catalogs::gaia::Release::Dr2 => "DR2",
         starfield_catalogs::gaia::Release::Dr3 => "DR3",
+        starfield_catalogs::gaia::Release::Dr4 => "DR4",
     }
 }
 

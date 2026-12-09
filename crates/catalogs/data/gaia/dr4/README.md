@@ -1,0 +1,19 @@
+# Gaia DR4 fixture
+
+thumbnail-eight.parquet contains the first eight rows of ESA's
+https://cdn.gea.esac.esa.int/Gaia/gdr4/GaiaSource/_thumbnail.parquet
+downloaded 2026-12-09. Extracted with PyArrow (all columns retained, ZSTD).
+It is real catalog data, not synthetic astrometry. The upstream thumbnail
+is a sample, not a complete regional catalog.
+
+Gaia data credit: ESA Gaia mission and Gaia Data Processing and Analysis
+Consortium (DPAC), https://www.cosmos.esa.int/web/gaia/credits .
+
+
+The four Nss*.parquet fixtures retain the first row of each solution_type
+present in the first region=000/sector_001 partition of the corresponding
+Non-single_stars table, downloaded 2026-12-09. They cover JerkColour,
+Orbital/alternative/poorly-constrained, AstroSpectroSB1/SB2, alternative
+acceleration/jerk/multiple, VIMF/VIML and several non-astrometric types.
+VIMA2/VIMA4/VIMO require analytic tests: they were not present in these
+particular real-data excerpts.

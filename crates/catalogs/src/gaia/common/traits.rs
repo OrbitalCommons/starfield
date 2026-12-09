@@ -11,6 +11,7 @@ pub enum Release {
     Dr1,
     Dr2,
     Dr3,
+    Dr4,
 }
 
 impl Release {
@@ -19,6 +20,7 @@ impl Release {
             Self::Dr1 => "DR1",
             Self::Dr2 => "DR2",
             Self::Dr3 => "DR3",
+            Self::Dr4 => "DR4",
         }
     }
 }

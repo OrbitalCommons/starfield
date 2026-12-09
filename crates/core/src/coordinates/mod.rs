@@ -1,5 +1,6 @@
 pub mod cartesian;
 pub mod gnomonic;
+pub mod nonlinear;
 
 pub use gnomonic::GnomonicProjection;
 

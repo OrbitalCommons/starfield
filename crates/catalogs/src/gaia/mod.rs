@@ -26,6 +26,9 @@
 //! # Ok::<(), starfield_core::StarfieldError>(())
 //! ```
 
+#[cfg(feature = "dr4")]
+pub mod dr4;
+
 pub mod common;
 pub mod download;
 pub mod excerpt;

@@ -20,7 +20,8 @@ nsa = ["starfield-core/photometry", "dep:serde", "dep:thiserror", "dep:nalgebra"
 dr1 = ["gaia"]
 dr2 = ["gaia"]
 dr3 = []
-all-releases = ["gaia", "dr1", "dr2", "dr3"]
+dr4 = ["gaia", "dep:parquet"]
+all-releases = ["gaia", "dr1", "dr2", "dr3", "dr4"]
 radial-profiles = ["nsa"]
 
 [dependencies]
@@ -39,6 +40,7 @@ serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 tempfile = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
+parquet = { version = "58", default-features = false, features = ["arrow", "snap", "zstd", "flate2-zlib-rs"], optional = true }
 
 [dev-dependencies]
 approx = "0.5"
@@ -136,3 +138,7 @@ required-features = ["nsa"]
 
 [package.metadata.docs.rs]
 features = ["all"]
+
+[[example]]
+name = "gaia_dr4"
+required-features = ["dr4"]

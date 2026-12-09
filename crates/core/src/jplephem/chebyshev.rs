@@ -57,9 +57,9 @@ impl ChebyshevPolynomial {
         }
 
         let mut result = 0.0;
-        for i in 1..self.coefficients.len() {
+        for (i, coefficient) in self.coefficients.iter().enumerate().skip(1) {
             let n = i as f64;
-            result += self.coefficients[i] * n * Self::chebyshev_u(i - 1, x);
+            result += coefficient * n * Self::chebyshev_u(i - 1, x);
         }
         result
     }

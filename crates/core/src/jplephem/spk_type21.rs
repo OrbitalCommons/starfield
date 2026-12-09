@@ -153,8 +153,14 @@ impl Type21Data {
 
         // Linear scan within bracket (1-indexed)
         let mut record_index = search_end;
-        for i in (search_start - 1)..search_end {
-            if self.epoch_table[i] > et {
+        for (i, &epoch) in self
+            .epoch_table
+            .iter()
+            .enumerate()
+            .take(search_end)
+            .skip(search_start - 1)
+        {
+            if epoch > et {
                 record_index = i + 1;
                 break;
             }
