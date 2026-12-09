@@ -12,8 +12,7 @@ mod python_tests;
 use std::cell::RefCell;
 
 use crate::constants::EARTH_RADIUS;
-use crate::jplephem::kernel::SpiceKernel;
-use crate::jplephem_ext::SpiceKernelExt;
+use crate::positions::Ephemeris;
 use crate::searchlib::find_maxima;
 use crate::time::Timescale;
 
@@ -99,11 +98,12 @@ pub struct SolarEclipseInfo {
 /// Returns a vector of `LunarEclipseInfo` describing each eclipse found.
 ///
 /// # Arguments
-/// * `kernel` - SPK ephemeris kernel (must contain Sun, Earth, Moon segments)
+/// * `kernel` - an [`Ephemeris`] that places the Sun, Earth and Moon: an SPK
+///   kernel, or the kernel-free `analyticlib::AnalyticEphemeris`
 /// * `jd_start` - Start TDB Julian date
 /// * `jd_end` - End TDB Julian date
-pub fn lunar_eclipses(
-    kernel: &mut SpiceKernel,
+pub fn lunar_eclipses<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
     jd_start: f64,
     jd_end: f64,
 ) -> Vec<LunarEclipseInfo> {
@@ -195,11 +195,12 @@ pub fn lunar_eclipses(
 /// reaches a minimum near zero, then classifies each eclipse.
 ///
 /// # Arguments
-/// * `kernel` - SPK ephemeris kernel (must contain Sun, Earth, Moon segments)
+/// * `kernel` - an [`Ephemeris`] that places the Sun, Earth and Moon: an SPK
+///   kernel, or the kernel-free `analyticlib::AnalyticEphemeris`
 /// * `jd_start` - Start TDB Julian date
 /// * `jd_end` - End TDB Julian date
-pub fn solar_eclipses(
-    kernel: &mut SpiceKernel,
+pub fn solar_eclipses<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
     jd_start: f64,
     jd_end: f64,
 ) -> Vec<SolarEclipseInfo> {
@@ -277,10 +278,17 @@ pub fn solar_eclipses(
 }
 
 /// Compute Earth-to-Sun and Earth-to-Moon vectors in km
-fn earth_sun_moon_km(kernel: &mut SpiceKernel, t: &crate::time::Time) -> ([f64; 3], [f64; 3]) {
-    let (sun_pos, _) = kernel.compute_km("sun", t).unwrap();
-    let (earth_pos, _) = kernel.compute_km("earth", t).unwrap();
-    let (moon_pos, _) = kernel.compute_km("moon", t).unwrap();
+fn earth_sun_moon_km<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
+    t: &crate::time::Time,
+) -> ([f64; 3], [f64; 3]) {
+    let mut barycentric_km = |name: &str| {
+        let (_, body) = kernel.resolve(name).unwrap();
+        kernel.position_km(&body, t.tdb()).unwrap()
+    };
+    let sun_pos = barycentric_km("sun");
+    let earth_pos = barycentric_km("earth");
+    let moon_pos = barycentric_km("moon");
 
     let earth_to_sun = [
         sun_pos.x - earth_pos.x,
@@ -312,7 +320,7 @@ fn angle_between_vec(a: &[f64; 3], b: &[f64; 3]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::jplephem_ext::SpiceKernelExt;
+    use crate::jplephem::kernel::SpiceKernel;
 
     fn test_kernel() -> SpiceKernel {
         SpiceKernel::open("test_data/de421.bsp").expect("de421.bsp required for eclipse tests")
