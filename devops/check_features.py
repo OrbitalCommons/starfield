@@ -5,7 +5,7 @@ import subprocess
 
 
 GROUPS = {
-    "catalogs": {"gaia", "gaia-extended", "bright-galaxies", "hipparcos", "mast", "nsa"},
+    "catalogs": {"gaia", "gaia-dr4", "gaia-extended", "bright-galaxies", "hipparcos", "mast", "nsa"},
     "jpl": {"horizons", "sbdb", "mpc", "mpc-parallel", "rubin"},
     "surfaces": {"planet-maps", "reflectance-library", "planet-spectra", "solar-spectrum"},
 }
@@ -32,7 +32,7 @@ def main():
             expected_groups.add("catalogs")
         actual_groups = {g for g in GROUPS if f"starfield-{g}" in packages}
         assert actual_groups == expected_groups, (feature, actual_groups, expected_groups)
-        gaia = feature in {"gaia", "gaia-all", "gaia-extended", "bright-galaxies",
+        gaia = feature in {"gaia", "gaia-dr4", "gaia-all", "gaia-extended", "bright-galaxies",
                            "mast", "catalogs", "all-data"}
         fits = feature in {"mast", "nsa", "radial-profiles", "catalogs", "all-data"}
         assert ("arrow" in packages) == gaia, (feature, "unexpected Arrow dependency")
