@@ -23,6 +23,7 @@ catalogs = ["gaia", "gaia-extended", "bright-galaxies", "hipparcos", "mast", "ns
 jpl = ["horizons", "sbdb", "mpc", "rubin"]
 surfaces = ["planet-maps", "reflectance-library", "planet-spectra", "solar-spectrum"]
 all-data = ["catalogs", "jpl", "surfaces", "gaia-all", "radial-profiles"]
+gaia-dr4 = ["gaia", "starfield-catalogs/dr4"]
 gaia-all = ["gaia", "starfield-catalogs/all-releases"]
 radial-profiles = ["nsa", "starfield-catalogs/radial-profiles"]
 horizons = ["dep:starfield-jpl", "starfield-jpl/horizons"]

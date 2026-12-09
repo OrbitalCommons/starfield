@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Add opt-in Gaia DR4 Parquet datasource projections and checked partition
+  descriptors for the consolidated catalog and four NSS tables.
+- Add nonlinear photocentre propagation (centered acceleration/jerk,
+  one/two Keplerian orbits and VIM families), with explicit flux requirements.
+- Add Release::Dr4. Consumers exhaustively matching Release must add that arm.
+  This requires the next minor Starfield version under the 0.x API policy.
+
 ## 0.18.2
 
 - Support browser WASM builds of the core and facade with default features disabled.
