@@ -8,6 +8,19 @@
   one/two Keplerian orbits and VIM families), with explicit flux requirements.
 - Add Release::Dr4. Consumers exhaustively matching Release must add that arm.
   This requires the next minor Starfield version under the 0.x API policy.
+- Add the `analytic` feature: `analyticlib::AnalyticEphemeris`, a kernel-free
+  Sun, Moon, Mercury–Neptune (system barycentres) and Pluto (1885–2099) from
+  VSOP87E, the Meeus ELP-2000/82 Moon and the Meeus Pluto series. Worst
+  geocentric error against DE440 over 1800–2200 (Skyfield and CSPICE truth
+  committed as JSON): Sun 0.06″, Mercury 0.11″, Venus 0.07″, Mars 0.81″,
+  Jupiter 0.65″, Saturn 0.40″, Uranus 2.2″, Neptune 3.8″, Pluto 3.0″,
+  Moon 13.6″.
+- Add the `positions::Ephemeris` trait, implemented by `SpiceKernel` and
+  `AnalyticEphemeris`. `Position::observe`/`apparent`, `GeographicPosition::at`,
+  the almanac functions, `eclipselib`, `Position::phase_angle`/
+  `illuminated_fraction`/`solar_elongation`, `sub_solar_point` and
+  `bright_limb_position_angle` are now generic over it. Existing `SpiceKernel`
+  callers compile and give the same results.
 
 ## 0.18.2
 
