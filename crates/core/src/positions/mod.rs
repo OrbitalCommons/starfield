@@ -32,8 +32,6 @@ use nalgebra::Vector3;
 use std::f64::consts::PI;
 
 use crate::constants::{AU_KM, C_AUDAY, DAY_S};
-use crate::jplephem::kernel::SpiceKernel;
-use crate::jplephem::spk::jd_to_seconds;
 use crate::relativity::{add_aberration, add_deflection, rmass, DEFLECTORS};
 use crate::time::Time;
 
@@ -55,6 +53,54 @@ pub enum PositionKind {
     Astrometric,
     /// Apparent position: with deflection and aberration applied
     Apparent,
+}
+
+/// A source of barycentric ICRS states for solar-system bodies.
+///
+/// [`Position::observe`], [`Position::apparent`] and
+/// [`GeographicPosition::at`](crate::toposlib::GeographicPosition::at) are
+/// written against this trait rather than against a kernel. [`SpiceKernel`]
+/// implements it from a JPL SPK file; with the `analytic` feature,
+/// `analyticlib::AnalyticEphemeris` implements it from closed-form series and
+/// needs no file at all.
+///
+/// [`SpiceKernel`]: crate::jplephem::kernel::SpiceKernel
+pub trait Ephemeris {
+    /// A resolved body, looked up once and reused across the light-time
+    /// iteration.
+    type Body;
+
+    /// Resolve a body name (or a NAIF ID as a string) to its NAIF ID and a
+    /// handle for [`Self::state_km`].
+    fn resolve(&self, name: &str) -> crate::jplephem::errors::Result<(i32, Self::Body)>;
+
+    /// Position (km) and velocity (km/s) of `body` relative to the solar
+    /// system barycentre, in ICRS axes, at the TDB Julian date `tdb_jd`.
+    fn state_km(
+        &mut self,
+        body: &Self::Body,
+        tdb_jd: f64,
+    ) -> crate::jplephem::errors::Result<(Vector3<f64>, Vector3<f64>)>;
+
+    /// Position (km) only. Override when velocity costs extra evaluations.
+    fn position_km(
+        &mut self,
+        body: &Self::Body,
+        tdb_jd: f64,
+    ) -> crate::jplephem::errors::Result<Vector3<f64>> {
+        Ok(self.state_km(body, tdb_jd)?.0)
+    }
+
+    /// Barycentric [`Position`] of the named body at `time`, in AU and AU/day.
+    fn body_at(&mut self, name: &str, time: &Time) -> crate::jplephem::errors::Result<Position> {
+        let (id, body) = self.resolve(name)?;
+        let (pos_km, vel_km_s) = self.state_km(&body, time.tdb())?;
+        Ok(Position::barycentric(
+            pos_km / AU_KM,
+            vel_km_s * DAY_S / AU_KM,
+            id,
+        ))
+    }
 }
 
 /// A position in the ICRF (International Celestial Reference Frame).
@@ -138,10 +184,10 @@ impl Position {
     /// the light now arriving at the observer was emitted.
     ///
     /// Only valid on Barycentric positions.
-    pub fn observe(
+    pub fn observe<E: Ephemeris + ?Sized>(
         &self,
         target_name: &str,
-        kernel: &mut SpiceKernel,
+        kernel: &mut E,
         time: &Time,
     ) -> crate::jplephem::errors::Result<Position> {
         assert_eq!(
@@ -150,14 +196,11 @@ impl Position {
             "observe() requires a Barycentric position"
         );
 
-        let target_vf = kernel.get(target_name)?;
-        let target_id = target_vf.target_id;
-        let target_chain = target_vf.chain.clone();
+        let (target_id, target_body) = kernel.resolve(target_name)?;
 
         // Initial target position at observation time
-        let tdb_seconds = jd_to_seconds(time.tdb());
-        let (mut target_pos_km, mut target_vel_km_s) =
-            kernel.compute_chain_pub(&target_chain, tdb_seconds)?;
+        let mut target_pos_km = kernel.position_km(&target_body, time.tdb())?;
+        let mut target_tdb = time.tdb();
 
         let observer_pos_km = self.position * AU_KM;
 
@@ -173,6 +216,7 @@ impl Position {
             if delta.abs() < LIGHT_TIME_EPSILON {
                 // Converged — compute final relative position
                 let rel_pos_km = target_pos_km - observer_pos_km;
+                let (_, target_vel_km_s) = kernel.state_km(&target_body, target_tdb)?;
                 let rel_vel_km_s = target_vel_km_s - self.velocity * AU_KM / DAY_S;
 
                 return Ok(Position {
@@ -196,10 +240,8 @@ impl Position {
 
             // Recompute target position at retarded time
             let retarded_tdb = time.tdb() - light_time;
-            let retarded_seconds = jd_to_seconds(retarded_tdb);
-            let (pos, vel) = kernel.compute_chain_pub(&target_chain, retarded_seconds)?;
-            target_pos_km = pos;
-            target_vel_km_s = vel;
+            target_pos_km = kernel.position_km(&target_body, retarded_tdb)?;
+            target_tdb = retarded_tdb;
             distance_km = (target_pos_km - observer_pos_km).norm();
             light_time0 = light_time;
         }
@@ -213,9 +255,9 @@ impl Position {
     /// and stellar aberration.
     ///
     /// Only valid on Astrometric positions.
-    pub fn apparent(
+    pub fn apparent<E: Ephemeris + ?Sized>(
         &self,
-        kernel: &mut SpiceKernel,
+        kernel: &mut E,
         time: &Time,
     ) -> crate::jplephem::errors::Result<Position> {
         assert_eq!(
@@ -232,8 +274,6 @@ impl Position {
         let mut target_au = self.position;
 
         // Apply gravitational light deflection from major bodies
-        let tdb_seconds = jd_to_seconds(time.tdb());
-
         for &deflector_name in DEFLECTORS.iter().take(DEFAULT_DEFLECTOR_COUNT) {
             if let Some(rm) = rmass(deflector_name) {
                 // Try to look up the deflector; some kernels may not have all bodies
@@ -245,9 +285,8 @@ impl Position {
                     _ => deflector_name,
                 };
 
-                if let Ok(vf) = kernel.get(deflector_name_for_kernel) {
-                    let chain = vf.chain.clone();
-                    if let Ok((defl_pos_km, _)) = kernel.compute_chain_pub(&chain, tdb_seconds) {
+                if let Ok((_, body)) = kernel.resolve(deflector_name_for_kernel) {
+                    if let Ok(defl_pos_km) = kernel.position_km(&body, time.tdb()) {
                         let deflector_pos_au = Vector3::new(
                             defl_pos_km.x / AU_KM,
                             defl_pos_km.y / AU_KM,
@@ -425,6 +464,7 @@ pub fn position_angle(line_of_sight: &Vector3<f64>, direction: &Vector3<f64>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::jplephem::kernel::SpiceKernel;
     use crate::jplephem_ext::SpiceKernelExt;
     use approx::assert_relative_eq;
 

@@ -46,10 +46,9 @@
 //! ```
 
 use crate::framelib::Frame;
-use crate::jplephem::kernel::SpiceKernel;
 use crate::planetarylib::subpoint::sun_seen_from_target;
 use crate::positions::illumination::IlluminationGeometry;
-use crate::positions::{position_angle, Position};
+use crate::positions::{position_angle, Ephemeris, Position};
 use crate::time::Time;
 use crate::Result;
 
@@ -89,7 +88,11 @@ impl Position {
     /// if `self` does not carry the observer's barycentric position, and
     /// [`StarfieldError::EphemerisError`](crate::StarfieldError::EphemerisError)
     /// if the kernel cannot place the Sun.
-    pub fn bright_limb_position_angle(&self, kernel: &mut SpiceKernel, t: &Time) -> Result<f64> {
+    pub fn bright_limb_position_angle<E: Ephemeris + ?Sized>(
+        &self,
+        kernel: &mut E,
+        t: &Time,
+    ) -> Result<f64> {
         let sun_from_target = sun_seen_from_target(self, kernel, t)?;
         Ok(IlluminationGeometry::new(self.position, sun_from_target).bright_limb_position_angle())
     }
@@ -100,6 +103,7 @@ mod tests {
     use super::super::subpoint::horizons_fixture::{rows_for, DiskRow};
     use super::*;
     use crate::framelib::ItrsFrame;
+    use crate::jplephem::kernel::SpiceKernel;
     use crate::jplephem_ext::SpiceKernelExt;
     use crate::planetarylib::IauFrame;
     use crate::planetlib::Body;

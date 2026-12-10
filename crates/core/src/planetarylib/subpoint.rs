@@ -71,9 +71,7 @@ use nalgebra::Vector3;
 
 use crate::constants::{C_AUDAY, TAU};
 use crate::framelib::Frame;
-use crate::jplephem::kernel::SpiceKernel;
-use crate::jplephem_ext::SpiceKernelExt;
-use crate::positions::Position;
+use crate::positions::{Ephemeris, Position};
 use crate::time::Time;
 use crate::Result;
 
@@ -264,11 +262,11 @@ impl Position {
     /// if `self` does not carry the observer's barycentric position, and
     /// [`StarfieldError::EphemerisError`](crate::StarfieldError::EphemerisError)
     /// if the kernel cannot place the Sun.
-    pub fn sub_solar_point(
+    pub fn sub_solar_point<E: Ephemeris + ?Sized>(
         &self,
         frame: &dyn Frame,
         radii_km: [f64; 3],
-        kernel: &mut SpiceKernel,
+        kernel: &mut E,
         t: &Time,
     ) -> Result<SubPoint> {
         let epoch = t.shift_days(-self.light_time);
@@ -290,9 +288,9 @@ impl Position {
 /// Returns [`StarfieldError::MissingObserver`](crate::StarfieldError::MissingObserver)
 /// if `position` does not carry the observer's barycentric position, and the
 /// kernel's own errors if it cannot place the Sun.
-pub(crate) fn sun_seen_from_target(
+pub(crate) fn sun_seen_from_target<E: Ephemeris + ?Sized>(
     position: &Position,
-    kernel: &mut SpiceKernel,
+    kernel: &mut E,
     t: &Time,
 ) -> Result<Vector3<f64>> {
     let observer = position.require_observer()?;
@@ -301,10 +299,12 @@ pub(crate) fn sun_seen_from_target(
     // The body's own barycentric position at the moment the light left it.
     let body = observer.position + position.position;
 
-    let mut sun = kernel.at("sun", &epoch)?.position;
+    let mut sun = kernel.body_at("sun", &epoch)?.position;
     for _ in 0..SUN_LIGHT_TIME_ITERATIONS {
         let light_time = (body - sun).norm() / C_AUDAY;
-        sun = kernel.at("sun", &epoch.shift_days(-light_time))?.position;
+        sun = kernel
+            .body_at("sun", &epoch.shift_days(-light_time))?
+            .position;
     }
 
     Ok(sun - body)
@@ -410,6 +410,8 @@ mod tests {
     use super::horizons_fixture::{rows_for, DiskRow};
     use super::*;
     use crate::framelib::ItrsFrame;
+    use crate::jplephem::kernel::SpiceKernel;
+    use crate::jplephem_ext::SpiceKernelExt;
     use crate::planetarylib::IauFrame;
     use crate::planetlib::Body;
     use crate::time::Timescale;

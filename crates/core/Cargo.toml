@@ -73,6 +73,7 @@ approx = "0.5"    # Approximate equality assertions
 rstest = "0.18"   # Test fixtures and parameterization
 serde_test = "1"  # Serde token-stream assertions
 tempfile = "3.8"  # Temporary file creation for tests
+vsop87 = "3"
 # Dev dependencies
 
 [features]
@@ -86,3 +87,10 @@ python-tests = ["pyo3", "anyhow"]
 # profiles, and isophote shape series. Gated behind a feature so consumers
 # that only need positions/magnitudes don't pay for the larger trait surface.
 photometry = []
+# Kernel-free analytic ephemeris (VSOP87E planets, Meeus ELP-2000/82 Moon,
+# Meeus Pluto) implementing `positions::Ephemeris`; see `analyticlib`.
+analytic = []
+
+[[example]]
+name = "analytic_sky"
+required-features = ["analytic"]

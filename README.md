@@ -29,6 +29,7 @@ Astronomical data reduction toolkit with star catalogs, coordinate systems, and 
 - Time and date handling for astronomical applications
 - Planetary constants: NAIF text kernel parsing plus an embedded IAU 2015 table of radii and rotational elements
 - Body-fixed reference frames from the IAU rotational elements, matching SPICE `IAU_MARS`, `IAU_MOON` and the rest
+- Kernel-free Sun, Moon, planet and Pluto positions (`analytic` feature: VSOP87E, Meeus ELP-2000/82 Moon, Meeus Pluto) that drive `observe`/`apparent`, alt/az, the almanac, eclipses and illumination with no SPK file; worst error against DE440 over 1800–2200 is 0.06–3.8″ for the Sun and planets and 13.6″ for the Moon
 - Synthetic catalog generation for testing
 - Python interoperability for comparing results with Skyfield (optional)
 

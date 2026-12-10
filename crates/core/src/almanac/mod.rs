@@ -28,8 +28,7 @@ mod python_tests;
 use std::f64::consts::PI;
 
 use crate::constants::TAU;
-use crate::jplephem::kernel::SpiceKernel;
-use crate::jplephem_ext::SpiceKernelExt;
+use crate::positions::Ephemeris;
 use crate::time::Timescale;
 
 /// Sun's apparent angular radius plus standard refraction (50 arcminutes)
@@ -60,14 +59,18 @@ pub const TWILIGHT_NAMES: &[&str] = &[
 
 /// Compute the ecliptic longitude of a target body as seen from Earth at the
 /// given TDB Julian dates. Returns longitudes in radians [0, 2*PI).
-fn body_ecliptic_longitude(kernel: &mut SpiceKernel, target: &str, jd_tdb: &[f64]) -> Vec<f64> {
+fn body_ecliptic_longitude<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
+    target: &str,
+    jd_tdb: &[f64],
+) -> Vec<f64> {
     let ts = Timescale::default();
 
     jd_tdb
         .iter()
         .map(|&jd| {
             let t = ts.tdb_jd(jd);
-            let earth = kernel.at("earth", &t).unwrap();
+            let earth = kernel.body_at("earth", &t).unwrap();
             let astro = earth.observe(target, kernel, &t).unwrap();
             let app = astro.apparent(kernel, &t).unwrap();
             let (lon, _lat, _dist) = app.ecliptic_latlon(&t);
@@ -81,13 +84,13 @@ fn body_ecliptic_longitude(kernel: &mut SpiceKernel, target: &str, jd_tdb: &[f64
 ///
 /// Used internally by [`seasons`] and can be called directly for custom
 /// ecliptic longitude queries. Returns longitudes in radians [0, 2*PI).
-pub fn sun_ecliptic_longitude(kernel: &mut SpiceKernel, jd_tdb: &[f64]) -> Vec<f64> {
+pub fn sun_ecliptic_longitude<E: Ephemeris + ?Sized>(kernel: &mut E, jd_tdb: &[f64]) -> Vec<f64> {
     body_ecliptic_longitude(kernel, "sun", jd_tdb)
 }
 
 /// Compute the ecliptic longitude of the Moon as seen from Earth at the given
 /// TDB Julian dates. Returns longitudes in radians [0, 2*PI).
-pub fn moon_ecliptic_longitude(kernel: &mut SpiceKernel, jd_tdb: &[f64]) -> Vec<f64> {
+pub fn moon_ecliptic_longitude<E: Ephemeris + ?Sized>(kernel: &mut E, jd_tdb: &[f64]) -> Vec<f64> {
     body_ecliptic_longitude(kernel, "moon", jd_tdb)
 }
 
@@ -102,7 +105,7 @@ pub fn moon_ecliptic_longitude(kernel: &mut SpiceKernel, jd_tdb: &[f64]) -> Vec<
 ///
 /// Use with [`find_discrete`](crate::searchlib::find_discrete) with
 /// `step_days = 90.0`.
-pub fn seasons(kernel: &mut SpiceKernel) -> impl FnMut(&[f64]) -> Vec<i64> + '_ {
+pub fn seasons<E: Ephemeris + ?Sized>(kernel: &mut E) -> impl FnMut(&[f64]) -> Vec<i64> + '_ {
     move |jd_tdb: &[f64]| {
         let lons = sun_ecliptic_longitude(kernel, jd_tdb);
         lons.iter()
@@ -119,14 +122,14 @@ pub fn seasons(kernel: &mut SpiceKernel) -> impl FnMut(&[f64]) -> Vec<i64> + '_ 
 /// - 90° = First Quarter
 /// - 180° = Full Moon
 /// - 270° = Last Quarter
-pub fn moon_phase_angle(kernel: &mut SpiceKernel, jd_tdb: &[f64]) -> Vec<f64> {
+pub fn moon_phase_angle<E: Ephemeris + ?Sized>(kernel: &mut E, jd_tdb: &[f64]) -> Vec<f64> {
     let ts = Timescale::default();
 
     jd_tdb
         .iter()
         .map(|&jd| {
             let t = ts.tdb_jd(jd);
-            let earth = kernel.at("earth", &t).unwrap();
+            let earth = kernel.body_at("earth", &t).unwrap();
 
             let sun_astro = earth.observe("sun", kernel, &t).unwrap();
             let sun_app = sun_astro.apparent(kernel, &t).unwrap();
@@ -156,7 +159,7 @@ pub fn moon_phase_angle(kernel: &mut SpiceKernel, jd_tdb: &[f64]) -> Vec<f64> {
 ///
 /// Use with [`find_discrete`](crate::searchlib::find_discrete) with
 /// `step_days = 7.0`.
-pub fn moon_phases(kernel: &mut SpiceKernel) -> impl FnMut(&[f64]) -> Vec<i64> + '_ {
+pub fn moon_phases<E: Ephemeris + ?Sized>(kernel: &mut E) -> impl FnMut(&[f64]) -> Vec<i64> + '_ {
     move |jd_tdb: &[f64]| {
         let angles = moon_phase_angle(kernel, jd_tdb);
         angles
@@ -168,8 +171,8 @@ pub fn moon_phases(kernel: &mut SpiceKernel) -> impl FnMut(&[f64]) -> Vec<i64> +
 
 /// Compute the altitude of the Sun as seen from an observer at the given
 /// TDB Julian dates. Returns altitude in degrees.
-fn sun_altitude(
-    kernel: &mut SpiceKernel,
+fn sun_altitude<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
     latitude_deg: f64,
     longitude_deg: f64,
     elevation_m: f64,
@@ -191,8 +194,8 @@ fn sun_altitude(
 ///
 /// Use with [`find_discrete`](crate::searchlib::find_discrete) with
 /// `step_days = 0.5`.
-pub fn sunrise_sunset(
-    kernel: &mut SpiceKernel,
+pub fn sunrise_sunset<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
     latitude_deg: f64,
     longitude_deg: f64,
     elevation_m: f64,
@@ -216,8 +219,8 @@ pub fn sunrise_sunset(
 ///
 /// Use with [`find_discrete`](crate::searchlib::find_discrete) with
 /// `step_days = 0.5`.
-pub fn dark_twilight_day(
-    kernel: &mut SpiceKernel,
+pub fn dark_twilight_day<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
     latitude_deg: f64,
     longitude_deg: f64,
     elevation_m: f64,
@@ -244,8 +247,8 @@ pub fn dark_twilight_day(
 
 /// Compute the altitude of a target body as seen from an observer at the
 /// given TDB Julian dates. Returns altitude in degrees.
-fn body_altitude(
-    kernel: &mut SpiceKernel,
+fn body_altitude<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
     target_name: &str,
     latitude_deg: f64,
     longitude_deg: f64,
@@ -274,8 +277,8 @@ fn body_altitude(
 ///
 /// Use with [`find_discrete`](crate::searchlib::find_discrete) with
 /// `step_days = 0.5`.
-pub fn risings_and_settings<'a>(
-    kernel: &'a mut SpiceKernel,
+pub fn risings_and_settings<'a, E: Ephemeris + ?Sized>(
+    kernel: &'a mut E,
     target_name: &str,
     latitude_deg: f64,
     longitude_deg: f64,
@@ -301,8 +304,8 @@ pub fn risings_and_settings<'a>(
 
 /// Compute the hour angle of a target body as seen from an observer
 /// at the given TDB Julian dates. Returns hour angle in degrees (0-360).
-fn body_hour_angle(
-    kernel: &mut SpiceKernel,
+fn body_hour_angle<E: Ephemeris + ?Sized>(
+    kernel: &mut E,
     target_name: &str,
     latitude_deg: f64,
     longitude_deg: f64,
@@ -339,8 +342,8 @@ fn body_hour_angle(
 ///
 /// Use with [`find_discrete`](crate::searchlib::find_discrete) with
 /// `step_days = 0.5`.
-pub fn meridian_transits<'a>(
-    kernel: &'a mut SpiceKernel,
+pub fn meridian_transits<'a, E: Ephemeris + ?Sized>(
+    kernel: &'a mut E,
     target_name: &str,
     latitude_deg: f64,
     longitude_deg: f64,
@@ -368,8 +371,8 @@ pub fn meridian_transits<'a>(
 /// Returns a closure that yields 0 when the target's ecliptic longitude
 /// is within 180° ahead of the Sun, and 1 otherwise. The 0 to 1 transition
 /// marks opposition, 1 to 0 marks conjunction.
-pub fn oppositions_conjunctions<'a>(
-    kernel: &'a mut SpiceKernel,
+pub fn oppositions_conjunctions<'a, E: Ephemeris + ?Sized>(
+    kernel: &'a mut E,
     target_name: &str,
 ) -> impl FnMut(&[f64]) -> Vec<i64> + 'a {
     let target = target_name.to_string();
@@ -380,7 +383,7 @@ pub fn oppositions_conjunctions<'a>(
             .iter()
             .map(|&jd| {
                 let t = ts.tdb_jd(jd);
-                let earth = kernel.at("earth", &t).unwrap();
+                let earth = kernel.body_at("earth", &t).unwrap();
 
                 let sun_astro = earth.observe("sun", kernel, &t).unwrap();
                 let sun_app = sun_astro.apparent(kernel, &t).unwrap();
@@ -408,7 +411,6 @@ pub fn oppositions_conjunctions<'a>(
 mod tests {
     use super::*;
     use crate::jplephem::kernel::SpiceKernel;
-    use crate::jplephem_ext::SpiceKernelExt;
     use crate::searchlib::{find_discrete, DEFAULT_NUM, EPSILON_DISCRETE};
     use crate::time::Timescale;
 

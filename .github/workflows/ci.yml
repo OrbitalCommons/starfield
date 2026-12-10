@@ -27,6 +27,8 @@ jobs:
       - run: cargo test --workspace --features starfield/all-data
       - run: cargo clippy -p starfield-core -p starfield --no-default-features -- -D warnings
       - run: cargo test -p starfield-core -p starfield --no-default-features
+      - run: cargo clippy -p starfield-core -p starfield --no-default-features --features starfield/analytic -- -D warnings
+      - run: cargo test -p starfield-core --no-default-features --features analytic
       - name: Datasource integration tests
         run: cargo test -p starfield --features all-data --test pullthrough
       - name: Check data generation scripts
@@ -43,13 +45,14 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo clippy -p starfield-core -p starfield --lib --no-default-features --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo clippy -p starfield-core -p starfield --lib --no-default-features --features starfield/analytic --target wasm32-unknown-unknown -- -D warnings
 
   facade:
     name: Facade feature isolation
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        features: ["", "gaia", "gaia-dr4", "gaia-all", "gaia-extended", "bright-galaxies", "hipparcos", "mast", "nsa", "radial-profiles", "horizons", "sbdb", "mpc", "mpc-parallel", "rubin", "planet-maps", "reflectance-library", "planet-spectra", "solar-spectrum", "catalogs", "jpl", "surfaces"]
+        features: ["", "analytic", "gaia", "gaia-dr4", "gaia-all", "gaia-extended", "bright-galaxies", "hipparcos", "mast", "nsa", "radial-profiles", "horizons", "sbdb", "mpc", "mpc-parallel", "rubin", "planet-maps", "reflectance-library", "planet-spectra", "solar-spectrum", "catalogs", "jpl", "surfaces"]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

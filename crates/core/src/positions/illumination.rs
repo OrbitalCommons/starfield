@@ -44,9 +44,7 @@
 
 use nalgebra::Vector3;
 
-use crate::jplephem::kernel::SpiceKernel;
-use crate::jplephem_ext::SpiceKernelExt;
-use crate::positions::{position_angle, sky_basis, Position};
+use crate::positions::{position_angle, sky_basis, Ephemeris, Position};
 use crate::time::Time;
 use crate::{Result, StarfieldError};
 
@@ -209,7 +207,7 @@ impl Position {
     /// the observer's barycentric position, and
     /// [`StarfieldError::EphemerisError`] if the kernel cannot place the Sun
     /// at `t`.
-    pub fn phase_angle(&self, kernel: &mut SpiceKernel, t: &Time) -> Result<f64> {
+    pub fn phase_angle<E: Ephemeris + ?Sized>(&self, kernel: &mut E, t: &Time) -> Result<f64> {
         Ok(self.illumination_at(kernel, t)?.phase_angle())
     }
 
@@ -222,7 +220,11 @@ impl Position {
     /// # Errors
     ///
     /// The errors of [`phase_angle`](Position::phase_angle).
-    pub fn illuminated_fraction(&self, kernel: &mut SpiceKernel, t: &Time) -> Result<f64> {
+    pub fn illuminated_fraction<E: Ephemeris + ?Sized>(
+        &self,
+        kernel: &mut E,
+        t: &Time,
+    ) -> Result<f64> {
         Ok(self.illumination_at(kernel, t)?.illuminated_fraction())
     }
 
@@ -234,15 +236,19 @@ impl Position {
     /// # Errors
     ///
     /// The errors of [`phase_angle`](Position::phase_angle).
-    pub fn solar_elongation(&self, kernel: &mut SpiceKernel, t: &Time) -> Result<f64> {
+    pub fn solar_elongation<E: Ephemeris + ?Sized>(&self, kernel: &mut E, t: &Time) -> Result<f64> {
         Ok(self.illumination_at(kernel, t)?.solar_elongation())
     }
 
     /// The illumination geometry with the Sun taken from the kernel at `t`,
     /// the convention of Skyfield's `positionlib.phase_angle`.
-    fn illumination_at(&self, kernel: &mut SpiceKernel, t: &Time) -> Result<IlluminationGeometry> {
+    fn illumination_at<E: Ephemeris + ?Sized>(
+        &self,
+        kernel: &mut E,
+        t: &Time,
+    ) -> Result<IlluminationGeometry> {
         let observer = self.require_observer()?.position;
-        let sun = kernel.at("sun", t)?.position;
+        let sun = kernel.body_at("sun", t)?.position;
         let target = observer + self.position;
         Ok(IlluminationGeometry::new(self.position, sun - target))
     }
@@ -273,6 +279,8 @@ fn angle_between(u: &Vector3<f64>, v: &Vector3<f64>) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::jplephem::kernel::SpiceKernel;
+    use crate::jplephem_ext::SpiceKernelExt;
     use crate::time::Timescale;
     use approx::assert_relative_eq;
     use nalgebra::Matrix3;
