@@ -9,8 +9,7 @@
 //! ephemeris kernel -- so a caller who already knows the hour angle and declination
 //! of their target has no way in.
 //!
-//! The rotation itself was already written and correct; it was
-//! [`GeographicPosition::itrs_to_horizon`], which is `pub(crate)`. These functions
+//! The rotation itself is [`GeographicPosition::itrs_to_horizon`]. These functions
 //! build the ITRS direction that rotation wants and call it, so there is exactly one
 //! implementation of the geometry in this crate.
 

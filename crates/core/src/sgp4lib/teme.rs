@@ -46,50 +46,50 @@ pub fn gmst1982(jd_ut1: f64, frac_ut1: f64) -> (f64, f64) {
     (theta, theta_dot)
 }
 
-/// Rotation matrix about the Z axis
+/// Rotation matrix about the Z axis, matching Skyfield's `functions.rot_z`.
 fn rot_z(angle: f64) -> Matrix3<f64> {
     let (s, c) = angle.sin_cos();
-    Matrix3::new(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0)
+    Matrix3::new(c, -s, 0.0, s, c, 0.0, 0.0, 0.0, 1.0)
 }
 
-/// Compute TEME to GCRS rotation matrix
+/// Compute the GCRS to TEME rotation matrix
 ///
-/// The transformation accounts for the difference between:
-/// - TEME's use of the mean equinox (GMST)
-/// - GCRS's use of the true equinox (GAST)
-///
-/// Plus the precession-nutation matrix M that takes J2000 to the date.
-pub fn teme_to_gcrs(t: &Time) -> Matrix3<f64> {
+/// Matches Skyfield's `TEME.rotation_at(t)`: the precession-nutation matrix M
+/// takes GCRS to the true equator and equinox of date, then a rotation about
+/// the pole by GMST1982 - GAST moves the origin of right ascension from the
+/// true equinox to the mean equinox that TEME uses.
+pub fn gcrs_to_teme(t: &Time) -> Matrix3<f64> {
     let ut1 = t.ut1();
     let jd_ut1 = ut1.floor();
     let frac_ut1 = ut1 - jd_ut1;
 
     let (theta, _theta_dot) = gmst1982(jd_ut1, frac_ut1);
+    let angle = theta - t.gast() / 24.0 * TAU;
 
-    // The angle difference between GMST (mean equinox) and GAST (true equinox)
-    // accounts for the equation of the equinoxes
-    let gast_rad = t.gast() / 24.0 * TAU;
-    let angle = theta - gast_rad;
-
-    // Combine rotation with precession-nutation matrix
     rot_z(angle) * t.m_matrix()
 }
 
-/// Compute TEME to GCRS transformation for both position and velocity
+/// Compute the TEME to GCRS rotation matrix
 ///
-/// Returns (R, R_dot) where R is the rotation matrix and R_dot accounts
-/// for Earth's rotation when transforming velocity.
+/// The transpose of [`gcrs_to_teme`]. This is the matrix Skyfield applies to
+/// SGP4 output in `EarthSatellite._at()`.
+pub fn teme_to_gcrs(t: &Time) -> Matrix3<f64> {
+    gcrs_to_teme(t).transpose()
+}
+
+/// Compute the TEME to GCRS rotation matrix together with the GMST1982 rate
+///
+/// Returns `(R, theta_dot)` where `R` is [`teme_to_gcrs`] and `theta_dot` is
+/// the rate of GMST1982 in radians/day. TEME is a quasi-inertial frame, so
+/// `theta_dot` is not needed to rotate TEME velocities into GCRS; it is only
+/// needed when going on to an Earth-fixed frame.
 pub fn teme_to_gcrs_full(t: &Time) -> (Matrix3<f64>, f64) {
     let ut1 = t.ut1();
     let jd_ut1 = ut1.floor();
     let frac_ut1 = ut1 - jd_ut1;
 
-    let (theta, theta_dot) = gmst1982(jd_ut1, frac_ut1);
-    let gast_rad = t.gast() / 24.0 * TAU;
-    let angle = theta - gast_rad;
-
-    let r = rot_z(angle) * t.m_matrix();
-    (r, theta_dot)
+    let (_theta, theta_dot) = gmst1982(jd_ut1, frac_ut1);
+    (teme_to_gcrs(t), theta_dot)
 }
 
 /// Transform position and velocity from TEME to GCRS
@@ -97,32 +97,17 @@ pub fn teme_to_gcrs_full(t: &Time) -> (Matrix3<f64>, f64) {
 /// Position in km, velocity in km/s.
 /// Returns transformed (position, velocity) in the same units.
 ///
-/// The velocity transformation accounts for Earth's rotation via the
-/// angular velocity cross product: v_gcrs = R * (v_teme + ω × r_teme)
+/// Both vectors are rotated by [`teme_to_gcrs`]. TEME and GCRS are both
+/// quasi-inertial, so no Earth-rotation term is added to the velocity; the
+/// slow drift of the rotation itself (precession, nutation and the equation
+/// of the equinoxes) is neglected, as in Skyfield.
 pub fn transform_teme_to_gcrs(
     t: &Time,
     pos_teme: &Vector3<f64>,
     vel_teme: &Vector3<f64>,
 ) -> (Vector3<f64>, Vector3<f64>) {
-    let (r, theta_dot) = teme_to_gcrs_full(t);
-
-    // Transform position
-    let pos_gcrs = r * pos_teme;
-
-    // Angular velocity of Earth in radians/second (theta_dot is rad/day)
-    let omega = theta_dot / DAY_S;
-
-    // v_corrected = v_teme + ω × r_teme
-    // ω is along z-axis, so ω × r = (-ω*y, ω*x, 0)
-    let vel_corrected = Vector3::new(
-        vel_teme.x - omega * pos_teme.y,
-        vel_teme.y + omega * pos_teme.x,
-        vel_teme.z,
-    );
-
-    let vel_gcrs = r * vel_corrected;
-
-    (pos_gcrs, vel_gcrs)
+    let r = teme_to_gcrs(t);
+    (r * pos_teme, r * vel_teme)
 }
 
 #[cfg(test)]
@@ -160,7 +145,37 @@ mod tests {
         let v = Vector3::new(1.0, 0.0, 0.0);
         let result = r * v;
         assert_relative_eq!(result.x, 0.0, epsilon = 1e-10);
-        assert_relative_eq!(result.y, -1.0, epsilon = 1e-10);
+        assert_relative_eq!(result.y, 1.0, epsilon = 1e-10);
+    }
+
+    #[test]
+    fn test_gcrs_to_teme_matches_skyfield_2026() {
+        // Skyfield 1.53: TEME.rotation_at(ts.tt_jd(2461384.5))
+        let expected = Matrix3::new(
+            0.9999783801178207,
+            -0.006024498269352715,
+            -0.002635283199563316,
+            0.006024411761259147,
+            0.9999818522359537,
+            -4.076373865664334e-05,
+            0.002635480956140944,
+            2.48868262421051e-05,
+            0.9999965268043565,
+        );
+        let ts = Timescale::default();
+        let t = ts.tt_jd(2461384.5, None);
+        assert_relative_eq!(gcrs_to_teme(&t), expected, epsilon = 1e-10);
+        assert_relative_eq!(teme_to_gcrs(&t), expected.transpose(), epsilon = 1e-10);
+    }
+
+    #[test]
+    fn test_transform_teme_to_gcrs_rotates_velocity_only() {
+        let ts = Timescale::default();
+        let t = ts.tt_jd(2461384.5, None);
+        let r = Vector3::new(42164.0, 0.0, 0.0);
+        let v = Vector3::new(0.0, 3.07, 0.0);
+        let (_, v_gcrs) = transform_teme_to_gcrs(&t, &r, &v);
+        assert_relative_eq!(v_gcrs, teme_to_gcrs(&t) * v, epsilon = 1e-15);
     }
 
     #[test]

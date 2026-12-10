@@ -69,18 +69,6 @@ fn altaz_no_aberration(
     let dec = dec_degrees * PI / 180.0;
     let direction = Vector3::new(dec.cos() * ra.cos(), dec.cos() * ra.sin(), dec.sin());
     let itrs = time.c_matrix() * direction;
-
-    // itrs_to_horizon is pub(crate); the example repeats it so the control
-    // shares exactly one line of difference with the real path.
-    let (slat, clat) = site.latitude.sin_cos();
-    let (slon, clon) = site.longitude.sin_cos();
-    let south = slat * clon * itrs.x + slat * slon * itrs.y - clat * itrs.z;
-    let east = -slon * itrs.x + clon * itrs.y;
-    let up = clat * clon * itrs.x + clat * slon * itrs.y + slat * itrs.z;
-    let alt = up.atan2((south * south + east * east).sqrt());
-    let mut az = east.atan2(-south);
-    if az < 0.0 {
-        az += 2.0 * PI;
-    }
+    let (alt, az) = site.itrs_to_horizon(&itrs);
     (alt * 180.0 / PI, az * 180.0 / PI)
 }

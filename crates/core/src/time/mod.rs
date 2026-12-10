@@ -1214,6 +1214,12 @@ impl Time {
         self.whole + self.tt_fraction
     }
 
+    /// TT as an unsummed `(whole, fraction)` Julian date pair, for differences
+    /// finer than the ~40 µs resolution of a single f64 Julian date.
+    pub(crate) fn tt_split(&self) -> (f64, f64) {
+        (self.whole, self.tt_fraction)
+    }
+
     /// Get the TT (Terrestrial Time) as Julian years
     pub fn j(&self) -> f64 {
         (self.whole - 1_721_045.0 + self.tt_fraction) / 365.25
