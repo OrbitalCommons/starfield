@@ -183,8 +183,14 @@ impl GeographicPosition {
 
     /// Rotate an ITRS direction vector into local horizon coordinates.
     ///
-    /// Returns (altitude_radians, azimuth_radians).
-    pub(crate) fn itrs_to_horizon(&self, itrs_direction: &Vector3<f64>) -> (f64, f64) {
+    /// `itrs_direction` is any vector in ITRS axes, of any length: a unit
+    /// direction, or a topocentric offset such as a satellite's ITRS position
+    /// minus [`itrs_xyz`](Self::itrs_xyz). The horizon is the plane normal to
+    /// this location's geodetic vertical.
+    ///
+    /// Returns `(altitude_radians, azimuth_radians)`, azimuth measured
+    /// clockwise from north in `[0, 2π)`.
+    pub fn itrs_to_horizon(&self, itrs_direction: &Vector3<f64>) -> (f64, f64) {
         let slat = self.latitude.sin();
         let clat = self.latitude.cos();
         let slon = self.longitude.sin();

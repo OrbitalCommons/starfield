@@ -21,6 +21,20 @@
   `illuminated_fraction`/`solar_elongation`, `sub_solar_point` and
   `bright_limb_position_angle` are now generic over it. Existing `SpiceKernel`
   callers compile and give the same results.
+- Fix `EarthSatellite::at()` GCRS positions and velocities. `teme::teme_to_gcrs`
+  returned the GCRS→TEME matrix with the wrong sign of the equinox rotation,
+  putting positions off by about twice the precession since J2000 (0.76° in
+  2026: ~90 km in LEO, ~550 km at GEO). It is now the transpose of Skyfield's
+  `TEME.rotation_at`, also exposed as the new `teme::gcrs_to_teme`.
+- `teme::transform_teme_to_gcrs` no longer adds ω×r to the velocity. TEME is
+  quasi-inertial, so this added 0.3–3 km/s of spurious velocity.
+- `EarthSatellite` now propagates with the WGS-72 gravity model, matching
+  Skyfield and the model TLEs are fit with. It used WGS-84, which moves
+  positions by 10–70 m. Minutes since epoch are now differenced on split
+  Julian dates. Positions agree with Skyfield 1.53 to under 0.3 m and
+  velocities to under 0.2 mm/s for LEO, MEO, GEO and Molniya test orbits.
+- Add `EarthSatellite::altaz()` for a satellite's topocentric altitude,
+  azimuth and range, and make `GeographicPosition::itrs_to_horizon` public.
 
 ## 0.18.2
 

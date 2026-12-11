@@ -35,7 +35,7 @@ use crate::toposlib::GeographicPosition;
 use crate::StarfieldError;
 use chrono::{Datelike, Timelike};
 use nalgebra::Vector3;
-use sgp4::{Constants, Elements, MinutesSinceEpoch, Prediction};
+use sgp4::{iau_epoch_to_sidereal_time, Constants, Elements, MinutesSinceEpoch, Orbit, WGS72};
 
 use teme::transform_teme_to_gcrs;
 
@@ -112,8 +112,7 @@ impl EarthSatellite {
         name: Option<String>,
         ts: &Timescale,
     ) -> Result<Self, StarfieldError> {
-        // Build SGP4 propagator constants
-        let model = Constants::from_elements(&elements).map_err(|e| {
+        let model = Self::wgs72_constants(&elements).map_err(|e| {
             StarfieldError::CalculationError(format!("SGP4 initialization failed: {:?}", e))
         })?;
 
@@ -160,6 +159,32 @@ impl EarthSatellite {
         Self::from_elements(elements, name, ts)
     }
 
+    /// Build SGP4 propagator constants the way Skyfield does.
+    ///
+    /// Skyfield's `EarthSatellite` calls `Satrec.twoline2rv(line1, line2)`,
+    /// whose defaults are the WGS-72 gravity model and the improved ('i')
+    /// operation mode: the IAU-82 GMST for the epoch sidereal time. TLEs are
+    /// fit with WGS-72, so these are also the constants that reproduce the
+    /// element set's own orbit.
+    fn wgs72_constants(elements: &Elements) -> Result<Constants, sgp4::ElementsError> {
+        let deg = std::f64::consts::PI / 180.0;
+        Ok(Constants::new(
+            WGS72,
+            iau_epoch_to_sidereal_time,
+            elements.epoch(),
+            elements.drag_term,
+            Orbit::from_kozai_elements(
+                &WGS72,
+                elements.inclination * deg,
+                elements.right_ascension * deg,
+                elements.eccentricity,
+                elements.argument_of_perigee * deg,
+                elements.mean_anomaly * deg,
+                elements.mean_motion * (std::f64::consts::PI / 720.0),
+            )?,
+        )?)
+    }
+
     /// Convert chrono NaiveDateTime to Time
     fn datetime_to_time(dt: &chrono::NaiveDateTime, ts: &Timescale) -> Time {
         let year = dt.year();
@@ -179,25 +204,12 @@ impl EarthSatellite {
     /// - `center = 399` (Earth)
     /// - `target = -(100000 + norad_id)` (negative to avoid NAIF ID conflicts)
     pub fn at(&self, t: &Time) -> Result<Position, StarfieldError> {
-        // Compute minutes since TLE epoch
-        let epoch_jd = self.epoch_jd();
-        let t_jd = t.tt(); // Use TT for consistency with Skyfield
-        let minutes_since_epoch = (t_jd - epoch_jd) * 1440.0; // days to minutes
+        let (pos_teme, vel_teme) = self.position_and_velocity_teme_km(t)?;
+        let (pos_gcrs_km, vel_gcrs_kms) = transform_teme_to_gcrs(t, &pos_teme, &vel_teme);
 
-        // Propagate with SGP4
-        let prediction = self
-            .model
-            .propagate(MinutesSinceEpoch(minutes_since_epoch))
-            .map_err(|e| {
-                StarfieldError::CalculationError(format!("SGP4 propagation failed: {:?}", e))
-            })?;
-
-        // Convert from TEME (km, km/s) to GCRS (AU, AU/day)
-        let (pos_gcrs, vel_gcrs) = self.prediction_to_gcrs(t, &prediction);
-
-        // Create Position (Earth-centered)
-        let target_id = self.target_id();
-        Ok(Position::geocentric(pos_gcrs, vel_gcrs, target_id))
+        let pos_gcrs = pos_gcrs_km / AU_KM;
+        let vel_gcrs = vel_gcrs_kms * DAY_S / AU_KM;
+        Ok(Position::geocentric(pos_gcrs, vel_gcrs, self.target_id()))
     }
 
     /// Get the TLE epoch as a Julian Date (TT scale)
@@ -213,50 +225,30 @@ impl EarthSatellite {
         -((100000 + self.norad_id) as i32)
     }
 
+    /// Minutes from the TLE epoch to `t`, differenced on split Julian dates so
+    /// the result is not limited by the resolution of a single f64 date.
+    fn minutes_since_epoch(&self, t: &Time) -> f64 {
+        let (t_whole, t_frac) = t.tt_split();
+        let (e_whole, e_frac) = self.epoch.tt_split();
+        ((t_whole - e_whole) + (t_frac - e_frac)) * 1440.0
+    }
+
     /// Get the raw TEME position and velocity in km and km/s
     pub fn position_and_velocity_teme_km(
         &self,
         t: &Time,
     ) -> Result<(Vector3<f64>, Vector3<f64>), StarfieldError> {
-        let epoch_jd = self.epoch_jd();
-        let t_jd = t.tt();
-        let minutes_since_epoch = (t_jd - epoch_jd) * 1440.0;
-
         let prediction = self
             .model
-            .propagate(MinutesSinceEpoch(minutes_since_epoch))
+            .propagate(MinutesSinceEpoch(self.minutes_since_epoch(t)))
             .map_err(|e| {
                 StarfieldError::CalculationError(format!("SGP4 propagation failed: {:?}", e))
             })?;
 
-        let pos = Vector3::new(
-            prediction.position[0],
-            prediction.position[1],
-            prediction.position[2],
-        );
-        let vel = Vector3::new(
-            prediction.velocity[0],
-            prediction.velocity[1],
-            prediction.velocity[2],
-        );
-
-        Ok((pos, vel))
-    }
-
-    /// Convert SGP4 prediction (TEME km, km/s) to GCRS (AU, AU/day)
-    fn prediction_to_gcrs(&self, t: &Time, pred: &Prediction) -> (Vector3<f64>, Vector3<f64>) {
-        // Extract position and velocity from prediction
-        let pos_teme = Vector3::new(pred.position[0], pred.position[1], pred.position[2]);
-        let vel_teme = Vector3::new(pred.velocity[0], pred.velocity[1], pred.velocity[2]);
-
-        // Transform TEME to GCRS (still in km, km/s)
-        let (pos_gcrs_km, vel_gcrs_kms) = transform_teme_to_gcrs(t, &pos_teme, &vel_teme);
-
-        // Convert to AU and AU/day
-        let pos_gcrs_au = pos_gcrs_km / AU_KM;
-        let vel_gcrs_au_day = vel_gcrs_kms * DAY_S / AU_KM;
-
-        (pos_gcrs_au, vel_gcrs_au_day)
+        Ok((
+            Vector3::from(prediction.position),
+            Vector3::from(prediction.velocity),
+        ))
     }
 
     /// Get the original TLE elements
@@ -264,31 +256,34 @@ impl EarthSatellite {
         &self.elements
     }
 
-    /// Compute the satellite's altitude in degrees as seen from a ground observer.
+    /// Altitude, azimuth and range of the satellite as seen from a ground observer.
     ///
-    /// This is a simplified computation for satellite tracking that skips
-    /// the full barycentric→astrometric→apparent pipeline (light-time and
-    /// aberration are negligible for LEO/MEO satellites).
+    /// Returns `(altitude_degrees, azimuth_degrees, distance_au)`, azimuth
+    /// measured clockwise from north. This is the geometric topocentric look,
+    /// the equivalent of Skyfield's `(satellite - topos).at(t).altaz()`: no
+    /// light-time, aberration or refraction.
     ///
     /// The GCRS satellite position is rotated into ITRS, the observer ITRS
     /// position is subtracted, and the result is projected onto the local
     /// horizon frame.
+    pub fn altaz(
+        &self,
+        t: &Time,
+        observer: &GeographicPosition,
+    ) -> Result<(f64, f64, f64), StarfieldError> {
+        let pos = self.at(t)?;
+        let diff = t.c_matrix() * pos.position - observer.itrs_xyz;
+        let (alt_rad, az_rad) = observer.itrs_to_horizon(&diff);
+        Ok((alt_rad.to_degrees(), az_rad.to_degrees(), diff.norm()))
+    }
+
+    /// The altitude component of [`EarthSatellite::altaz`], used by event search.
     fn altitude_degrees(
         &self,
         t: &Time,
         observer: &GeographicPosition,
     ) -> Result<f64, StarfieldError> {
-        let pos = self.at(t)?;
-
-        // Rotate satellite geocentric GCRS position into ITRS
-        let c = t.c_matrix();
-        let sat_itrs = c * pos.position;
-
-        // Difference vector in ITRS (AU)
-        let diff = sat_itrs - observer.itrs_xyz;
-
-        let (alt_rad, _az_rad) = observer.itrs_to_horizon(&diff);
-        Ok(alt_rad.to_degrees())
+        Ok(self.altaz(t, observer)?.0)
     }
 
     /// Find satellite rise, culmination, and set events as seen from an observer.
