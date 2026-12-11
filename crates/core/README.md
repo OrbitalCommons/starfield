@@ -7,7 +7,7 @@ This package is released in lockstep with the Starfield workspace.
 
 ## Browser WebAssembly
 
-Use `starfield-core = { version = "0.18.2", default-features = false }` for
+Use `starfield-core = { version = "0.19.0", default-features = false }` for
 `wasm32-unknown-unknown`. Native downloads, filesystem caches, and the `datastore`
 feature are not available in the browser. Supply host-fetched data to in-memory
 parsers such as `jplephem::spk::SPK::from_bytes`; the JavaScript random backend is

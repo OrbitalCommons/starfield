@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
+
+Released 2026-12-10.
 
 - Add opt-in Gaia DR4 Parquet datasource projections and checked partition
   descriptors for the consolidated catalog and four NSS tables.
@@ -19,8 +21,22 @@
   `AnalyticEphemeris`. `Position::observe`/`apparent`, `GeographicPosition::at`,
   the almanac functions, `eclipselib`, `Position::phase_angle`/
   `illuminated_fraction`/`solar_elongation`, `sub_solar_point` and
-  `bright_limb_position_angle` are now generic over it. Existing `SpiceKernel`
-  callers compile and give the same results.
+  `bright_limb_position_angle` are now generic over it. Callers passing
+  `&mut SpiceKernel` compile and give the same results. Callers relying on
+  deref coercion, such as `&mut guard` for a `MutexGuard<SpiceKernel>` or
+  `&mut boxed` for a `Box<SpiceKernel>`, must reborrow with `&mut *guard`.
+- Bundle IERS delta-T (monthly finals2000A samples, 2017.0–2027.67) and
+  re-anchor the long-term parabola to its end. Table S15.2020 stops at 2019,
+  so `delta_t()` was 2.32 s high by 2026, 34.9″ of Earth rotation in every
+  result that goes through UT1, GAST or the ITRS rotation. Add
+  `DeltaT::observed_through_year()` and `DeltaT::table_end_year()`.
+- Add `toposlib::scalar`: kernel-free `altaz_from_ha_dec`, `ha_dec_from_alt_az`,
+  `hour_angle` and `parse_dms`/`format_dms`/`parse_hms`/`format_hms`, checked
+  against pyerfa `hd2ae`/`ae2hd`.
+- Add `GeographicPosition::altaz_from_icrs` for kernel-free alt/az of an ICRS
+  star direction, using `earthlib::analytic::emb_heliocentric_two_body_state`
+  and `GeographicPosition::approximate_barycentric_velocity` for the
+  aberration velocity. Within 0.016″ of pyerfa `Atco13` on a 108-point grid.
 - Fix `EarthSatellite::at()` GCRS positions and velocities. `teme::teme_to_gcrs`
   returned the GCRS→TEME matrix with the wrong sign of the equinox rotation,
   putting positions off by about twice the precession since J2000 (0.76° in

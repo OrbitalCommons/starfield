@@ -22,7 +22,7 @@ Old per-source package users should migrate to facade features.
 For `wasm32-unknown-unknown`, use the portable core without native data services:
 
 ```toml
-starfield = { version = "0.18.2", default-features = false }
+starfield = { version = "0.19.0", default-features = false }
 ```
 
 Coordinate and time calculations and in-memory parsers are available. For example,
