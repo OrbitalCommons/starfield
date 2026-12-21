@@ -17,3 +17,9 @@ Orbital/alternative/poorly-constrained, AstroSpectroSB1/SB2, alternative
 acceleration/jerk/multiple, VIMF/VIML and several non-astrometric types.
 VIMA2/VIMA4/VIMO require analytic tests: they were not present in these
 particular real-data excerpts.
+
+thumbnail-eight-expected.json holds PyArrow's reading of every column the
+DR4 reader loads, for rows 0, 1 and 5, plus the 5x5 astrometric covariance
+computed with NumPy. Regenerate with
+`python expected_columns.py thumbnail-eight.parquet > thumbnail-eight-expected.json`
+(written with pyarrow from the fink venv, 2026-12-21).
