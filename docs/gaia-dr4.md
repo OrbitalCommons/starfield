@@ -6,6 +6,32 @@ Parquet partitions; Dr4Entry retains GaiaCore, radial velocity, RUWE,
 astrometry_origin, winning_source_id_astro and reliability flags.
 This projection does not claim to expose every DR4 field.
 
+The reader projects 68 of the 123 gaia_source columns; the others are
+never decoded. Loaded beyond the position core:
+
+- GaiaCore: random_index, l, b, ecl_lon, ecl_lat, G flux and error,
+  phot_g_n_obs, phot_variable_flag (DR4's NON_VARIABLE maps to
+  VarFlag::NotVariable), astrometric_n_obs_al, astrometric_excess_noise
+  and astrometric_primary_flag. DR4 publishes no duplicated_source,
+  astrometric_excess_noise_sig or matched_observations; these stay None.
+- astrometric_params (3, 31 or 95), pseudocolour and its error,
+  tentative_parallax_bias, nu_eff_used_in_astrometry and
+  rv_used_in_astrometry.
+- Dr4Correlations: the ten 5-parameter correlations and the five
+  pseudocolour correlations (6-parameter solutions only).
+- bp_rp: the DR3 BpRpPhotometry type with BP/RP mean magnitudes, fluxes,
+  flux errors, n_obs and bp_rp. DR4 has no bp_g, g_rp,
+  phot_bp_rp_excess_factor or phot_proc_mode; those fields are None.
+- Dr4Quality: astrometric_sigma5d_max, visibility_periods_used,
+  ipd_frac_multi_peak, ipd_gof_harmonic_amplitude, blended and
+  astrometric_gof_al.
+
+Dr4Entry::covariance_5x5 returns the covariance of (ra*, dec, parallax,
+pmra, pmdec) as `σ_i σ_j ρ_ij`, with ra* = Δα cos δ. Units are mas for
+ra*, dec and parallax and mas/yr for proper motion, so entries are mas²,
+mas²/yr or mas²/yr². For 6-parameter solutions it is the marginal 5×5
+block. It is None when any of the five errors or ten correlations is null.
+
 gaia::dr4::artifact_for describes checked nested paths for GaiaSource and
 the acceleration, two-body, multiple-orbit and VIM tables. Use Datastore
 with these descriptors under its normal caching policy. The archive
@@ -43,4 +69,8 @@ Offline tests include real ESA Parquet excerpts with provenance, centered
 polynomial identities, circular and eccentric orbital phase checks, an
 independent true-anomaly Campbell-projection oracle and explicit VIM flux
 errors. They are numerical/ingestion checks, not observational validation
-of every DR4 solution.
+of every DR4 solution. Every column the reader loads is compared, for rows
+0, 1 and 5 of the thumbnail fixture, against values PyArrow reads
+(crates/catalogs/data/gaia/dr4/expected_columns.py writes
+thumbnail-eight-expected.json), including the 5×5 covariance computed in
+NumPy.

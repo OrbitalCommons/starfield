@@ -17,7 +17,8 @@ impl VarFlag {
     pub fn parse(s: &str) -> Self {
         match s {
             "VARIABLE" => Self::Variable,
-            "CONSTANT" | "NOT_VARIABLE" => Self::NotVariable,
+            // DR4 spells the constant class NON_VARIABLE.
+            "CONSTANT" | "NOT_VARIABLE" | "NON_VARIABLE" => Self::NotVariable,
             _ => Self::NotAvailable,
         }
     }

@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Gaia DR4: `Dr4Entry` now loads the GaiaCore columns DR4 publishes
+  (galactic and ecliptic coordinates, G flux, `phot_g_n_obs`,
+  `phot_variable_flag`, `astrometric_n_obs_al`, `astrometric_excess_noise`,
+  `astrometric_primary_flag`, `random_index`) instead of NaN/None.
+- Add `Dr4Entry` fields `astrometric_params`, `pseudocolour`,
+  `pseudocolour_error`, `correlations` (`Dr4Correlations`, all 15),
+  `tentative_parallax_bias`, `nu_eff_used_in_astrometry`,
+  `rv_used_in_astrometry`, `bp_rp` (`BpRpPhotometry`) and `quality`
+  (`Dr4Quality`), and `Dr4Entry::covariance_5x5()` in mas/mas-per-year
+  units. Code that builds `Dr4Entry` with a struct literal must add the new
+  fields; this needs the next minor version under the 0.x API policy.
+- `VarFlag::parse` maps DR4's `NON_VARIABLE` to `VarFlag::NotVariable`.
+
 ## 0.19.0
 
 Released 2026-12-10.
