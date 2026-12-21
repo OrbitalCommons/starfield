@@ -1,29 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.20.0
+
+Released 2026-12-21.
+
+Breaking: `Dr4Entry` gained public fields, so code that builds it with a
+struct literal no longer compiles (see below).
 
 - Gaia DR4: `Dr4Entry` now loads the GaiaCore columns DR4 publishes
   (galactic and ecliptic coordinates, G flux, `phot_g_n_obs`,
   `phot_variable_flag`, `astrometric_n_obs_al`, `astrometric_excess_noise`,
-  `astrometric_primary_flag`, `random_index`) instead of NaN/None.
+  `astrometric_primary_flag`, `random_index`) instead of NaN/None (#245).
 - Add `Dr4Entry` fields `astrometric_params`, `pseudocolour`,
   `pseudocolour_error`, `correlations` (`Dr4Correlations`, all 15),
   `tentative_parallax_bias`, `nu_eff_used_in_astrometry`,
   `rv_used_in_astrometry`, `bp_rp` (`BpRpPhotometry`) and `quality`
   (`Dr4Quality`), and `Dr4Entry::covariance_5x5()` in mas/mas-per-year
   units. Code that builds `Dr4Entry` with a struct literal must add the new
-  fields; this needs the next minor version under the 0.x API policy.
-- `VarFlag::parse` maps DR4's `NON_VARIABLE` to `VarFlag::NotVariable`.
+  fields; this needs the next minor version under the 0.x API policy (#245).
+- `VarFlag::parse` maps DR4's `NON_VARIABLE` to `VarFlag::NotVariable` (#245).
 - Gaia DR4 region selection: `Dr4PartitionIndex` parses ESA's
   `_data_file_sizes.txt` and `_MD5SUM.txt`, either from text or fetched
   through `Datastore`. Each `Dr4Partition` has its path, `Dr4Region`
   HEALPix tile, size and MD5. `select_partitions` takes a cone or a set of
   HEALPix cells (`SkySelection`) and returns only the files that cover it.
   `Dr4Reader::open_selection` skips row groups by source_id statistics and
-  filters rows to the selection.
+  filters rows to the selection (#246).
 - Fix: `gaia::dr4::artifact_for` rejected partitions in regions `A…` and
   `B…` (817 of 2,813 GaiaSource files). It now also accepts
-  `_data_file_sizes.txt`.
+  `_data_file_sizes.txt` (#246).
 
 ## 0.19.0
 
