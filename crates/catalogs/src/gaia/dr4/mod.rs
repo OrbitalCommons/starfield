@@ -22,8 +22,10 @@ use parquet::arrow::{
 use starfield_core::data::source_utils::datastore::{Artifact, ArtifactKey, ContentCheck, Source};
 use starfield_core::{Result, StarfieldError};
 pub mod nss;
+pub mod partitions;
+pub use partitions::{Dr4Partition, Dr4PartitionIndex, Dr4Region, SkySelection};
 
-use std::{fs::File, path::Path};
+use std::{fs::File, ops::Range, path::Path};
 
 /// Official DR4 consolidated main catalog directory.
 pub const BASE_URL: &str = "https://cdn.gea.esac.esa.int/Gaia/gdr4/GaiaSource/";
@@ -202,10 +204,11 @@ pub fn artifact_for(table: Dr4Table, relative_path: &str) -> Result<Artifact> {
     let directory = table.archive_directory();
     let filename_prefix = directory.rsplit('/').next().unwrap();
     let pattern = format!(
-        r"^data/region=[0-9]+/sector_[0-9]+/{}_[0-9_]+\.parquet$",
+        r"^data/region=[0-9AB][0-3]*/sector_[0-9]+/{}_[0-9AB_]+\.parquet$",
         filename_prefix
     );
     let valid = path == "_MD5SUM.txt"
+        || path == "_data_file_sizes.txt"
         || matches!(table, Dr4Table::GaiaSource) && path == "_thumbnail.parquet"
         || regex::Regex::new(&pattern).map_err(error)?.is_match(path);
     if !valid {
@@ -320,15 +323,38 @@ pub struct Dr4Reader {
     batch: Option<RecordBatch>,
     row: usize,
     mag_limit: f64,
+    selection: Option<SkySelection>,
 }
 
 impl Dr4Reader {
     /// Open a downloaded partition or the official thumbnail.
     pub fn open(path: impl AsRef<Path>, mag_limit: f64) -> Result<Self> {
+        Self::open_inner(path.as_ref(), mag_limit, None)
+    }
+
+    /// Open a partition, yielding only rows whose catalogue (ra, dec) lies
+    /// in `selection`. Row groups whose source_id statistics fall outside the
+    /// selection (cones padded by [`partitions::DEFAULT_MARGIN_RAD`]) are
+    /// skipped without decoding.
+    pub fn open_selection(
+        path: impl AsRef<Path>,
+        mag_limit: f64,
+        selection: &SkySelection,
+    ) -> Result<Self> {
+        Self::open_inner(path.as_ref(), mag_limit, Some(selection))
+    }
+
+    fn open_inner(path: &Path, mag_limit: f64, selection: Option<&SkySelection>) -> Result<Self> {
         if mag_limit.is_nan() {
             return Err(error("magnitude limit is NaN"));
         }
-        let builder = ParquetRecordBatchReaderBuilder::try_new(File::open(path)?).map_err(error)?;
+        let mut builder =
+            ParquetRecordBatchReaderBuilder::try_new(File::open(path)?).map_err(error)?;
+        if let Some(selection) = selection {
+            let coverage = selection.depth29_coverage(partitions::DEFAULT_MARGIN_RAD)?;
+            let groups = row_groups_in(builder.metadata(), &coverage)?;
+            builder = builder.with_row_groups(groups);
+        }
         for name in COLUMNS {
             builder.schema().index_of(name).map_err(error)?;
         }
@@ -350,8 +376,43 @@ impl Dr4Reader {
             batch: None,
             row: 0,
             mag_limit,
+            selection: selection.cloned(),
         })
     }
+}
+
+/// Row groups whose source_id min/max may hold a source in `coverage`.
+/// Row groups without usable statistics are kept.
+fn row_groups_in(
+    metadata: &parquet::file::metadata::ParquetMetaData,
+    coverage: &[Range<u64>],
+) -> Result<Vec<usize>> {
+    let column = metadata
+        .file_metadata()
+        .schema_descr()
+        .columns()
+        .iter()
+        .position(|c| c.path().string() == "source_id")
+        .ok_or_else(|| error("missing source_id"))?;
+    Ok((0..metadata.num_row_groups())
+        .filter(|&i| {
+            let Some(parquet::file::statistics::Statistics::Int64(s)) =
+                metadata.row_group(i).column(column).statistics()
+            else {
+                return true;
+            };
+            let (Some(&lo), Some(&hi)) = (s.min_opt(), s.max_opt()) else {
+                return true;
+            };
+            let (Ok(lo), Ok(hi)) = (u64::try_from(lo), u64::try_from(hi)) else {
+                return true;
+            };
+            let shift = 2 * u32::from(partitions::MAX_DEPTH - partitions::SOURCE_ID_DEPTH);
+            let range = (partitions::source_id_healpix12(lo) << shift)
+                ..((partitions::source_id_healpix12(hi) + 1) << shift);
+            partitions::intersects(coverage, &range)
+        })
+        .collect())
 }
 
 impl Iterator for Dr4Reader {
@@ -373,6 +434,15 @@ impl Iterator for Dr4Reader {
                 Ok(_) => continue,
                 Err(e) => return Some(Err(e)),
             };
+            if let Some(selection) = &self.selection {
+                let position = required(batch, "ra", row)
+                    .and_then(|ra| Ok((ra, required(batch, "dec", row)?)));
+                match position {
+                    Ok((ra, dec)) if selection.contains_radec_deg(ra, dec) => {}
+                    Ok(_) => continue,
+                    Err(e) => return Some(Err(e)),
+                }
+            }
             return Some(entry(batch, row, mag));
         }
     }
@@ -737,6 +807,42 @@ mod tests {
     }
 
     #[test]
+    fn selection_filters_rows_and_row_groups() {
+        let all = Dr4Reader::open(fixture(), f64::INFINITY)
+            .unwrap()
+            .collect::<Result<Vec<_>>>()
+            .unwrap();
+        let near = SkySelection::cone(all[3].core.ra, all[3].core.dec, 0.01);
+        let rows = Dr4Reader::open_selection(fixture(), f64::INFINITY, &near)
+            .unwrap()
+            .collect::<Result<Vec<_>>>()
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].core.source_id, all[3].core.source_id);
+        // Every fixture row lies within 8 degrees of (44, 10).
+        let wide = SkySelection::cone(44.0, 10.0, 8.0);
+        let rows = Dr4Reader::open_selection(fixture(), f64::INFINITY, &wide).unwrap();
+        assert_eq!(rows.count(), 8);
+        // A cone on the far side of the sky prunes the only row group.
+        let far = SkySelection::cone(225.0, -40.0, 1.0);
+        let file = File::open(fixture()).unwrap();
+        let builder = ParquetRecordBatchReaderBuilder::try_new(file).unwrap();
+        let coverage = far
+            .depth29_coverage(partitions::DEFAULT_MARGIN_RAD)
+            .unwrap();
+        assert!(row_groups_in(builder.metadata(), &coverage)
+            .unwrap()
+            .is_empty());
+        let near_coverage = near.depth29_coverage(0.0).unwrap();
+        assert_eq!(
+            row_groups_in(builder.metadata(), &near_coverage).unwrap(),
+            vec![0]
+        );
+        let rows = Dr4Reader::open_selection(fixture(), f64::INFINITY, &far).unwrap();
+        assert_eq!(rows.count(), 0);
+    }
+
+    #[test]
     fn artifacts_preserve_nested_paths_and_reject_traversal() {
         let a = artifact("./data/region=000/sector_001/GaiaSource_000_001_001.parquet").unwrap();
         assert_eq!(
@@ -753,6 +859,12 @@ mod tests {
             assert!(artifact(bad).is_err(), "{bad}");
         }
         assert!(artifact("_MD5SUM.txt").is_ok());
+        assert!(artifact("_data_file_sizes.txt").is_ok());
+        let b = artifact("data/region=B332/sector_001/GaiaSource_B332_001_002.parquet").unwrap();
+        assert_eq!(
+            b.key.as_str(),
+            "gaia/dr4/gaia_source/data/region-B332/sector_001/GaiaSource_B332_001_002.parquet"
+        );
         assert!(Dr4Reader::open(fixture(), f64::NAN).is_err());
     }
 }

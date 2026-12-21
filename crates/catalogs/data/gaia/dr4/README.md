@@ -23,3 +23,10 @@ DR4 reader loads, for rows 0, 1 and 5, plus the 5x5 astrometric covariance
 computed with NumPy. Regenerate with
 `python expected_columns.py thumbnail-eight.parquet > thumbnail-eight-expected.json`
 (written with pyarrow from the fink venv, 2026-12-21).
+
+index/_data_file_sizes.excerpt.txt and index/_MD5SUM.excerpt.txt are the
+lines of ESA's https://cdn.gea.esac.esa.int/Gaia/gdr4/GaiaSource/_data_file_sizes.txt
+(S3 LastModified 2026-11-30) and _MD5SUM.txt (2026-11-24) for every region
+in level-0 tile 0 plus regions B332 and A113321 (124 of 2,813 files),
+downloaded 2026-12-21 and filtered with
+`grep -E '/region=(0[0-3]*|B332|A113321)/'`. Lines are unchanged.
