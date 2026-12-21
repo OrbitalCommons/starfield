@@ -39,6 +39,44 @@ _MD5SUM.txt remains the checksum authority; artifact magic checks alone
 do not verify the archive MD5. DR4 is not wired into the CSV-only
 Downloader or gaia-excerpt tool. The legacy releases are unchanged.
 
+Region-aware selection: GaiaSource is 2,813 Parquet files (about 581 GB)
+in 1,788 regions. ESA partitions every source_id table into nested HEALPix tiles at levels 2 to 6
+(GDR4 documentation, section 18.5.3.1). A region name is a hex level-0 tile
+`0`–`B` plus one base-4 digit per extra level, so `region=B332` is level 3,
+nested pixel `((11·4+3)·4+3)·4+2`. Rows go to the region holding the
+level-12 HEALPix index in their source_id (`source_id >> 35`). A region
+holds one or more files (`GaiaSource_<region>_<sector>_<part>.parquet`),
+split by sorted source_id. The index files give no per-file ranges, so
+selection works per region.
+
+gaia::dr4::Dr4PartitionIndex parses `_data_file_sizes.txt` and
+`_MD5SUM.txt`. `from_index_text` takes the text, so it works offline.
+`fetch(&Datastore)` downloads both through the datastore. Each
+Dr4Partition carries its path, region, size and MD5. `artifact()` sets
+`expected_bytes`, and `verify(path)` checks size and MD5.
+`covers_sky()` reports whether the index tiles the whole sphere, so a
+truncated index can be detected.
+
+`select_partitions(&SkySelection)` returns every file whose region meets a
+cone (`SkySelection::cone(ra, dec, radius)` in degrees) or a set of nested
+HEALPix cells (`SkySelection::Cells { depth, cells }`). Cone coverage is
+cdshealpix's approximate (superset) coverage at level 12. ESA notes that a
+source's final position can sit slightly outside the region its source_id
+assigns, so cones are padded by `partitions::DEFAULT_MARGIN_RAD` (1′).
+`select_partitions_with_margin` sets this padding. Example: a 1° cone in
+Orion selects 5 files (944 MB) out of 581 GB.
+
+`Dr4Reader::open_selection(path, mag_limit, &selection)` skips row groups
+whose source_id min/max statistics miss the padded selection. Then it yields
+only rows whose catalogue (ra, dec) at J2017.5 lies in the selection
+(exactly, for cones). Published files have about three ~500k-row groups, so
+the row-group skip saves at most a few-fold. The per-row filter still
+decodes every row in the groups that remain.
+
+`artifact_for` accepts `region=A…`/`B…` paths and `_data_file_sizes.txt`.
+Before, its digit-only region pattern rejected the 817 files (503
+regions) in level-0 tiles 10 and 11.
+
 gaia::dr4::nss::read_models reads native NSS partitions. Join by the main
 row's astrometry_origin table and winning_source_id_astro. Purely
 spectroscopic/eclipsing solutions without a sky-plane orbit are skipped;
