@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.1
+
+Released 2026-12-22. No code changes.
+
+- crates.io metadata: fuller descriptions, keywords and categories for all
+  six crates, plus homepage and documentation links (#249).
+- docs.rs now builds the `starfield` facade with `all-data`, `analytic`,
+  `photometry` and `mpc-parallel`, so catalog, JPL and surface modules are
+  documented (#249).
+- New crates.io README for `starfield` with an overview, a kernel-free
+  alt/az example and a feature table; install snippets updated (#249).
+- Remove a stray image from the repository root (#248).
+
 ## 0.20.0
 
 Released 2026-12-21.
