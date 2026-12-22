@@ -5,6 +5,15 @@ artifact loading. Most consumers should depend on the `starfield` facade.
 Datasource implementations depend on this crate to share one set of Rust types.
 This package is released in lockstep with the Starfield workspace.
 
+## Network access
+
+HTTP downloads use `reqwest` with rustls only, so no build links OpenSSL.
+The client sits behind the `download` feature, which the default `datastore`
+feature turns on. With `default-features = false` no HTTP client is compiled;
+the download functions return an unsupported-operation error and data must
+already be on disk or be passed in as bytes. Add `features = ["download"]` for
+direct downloads without the pull-through cache.
+
 ## Browser WebAssembly
 
 Use `starfield-core = { version = "0.20.1", default-features = false }` for

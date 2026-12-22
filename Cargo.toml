@@ -15,7 +15,7 @@ starfield-core = { version = "=0.20.1", path = "crates/core", default-features =
 starfield-datastore = "0.1.1"
 url = "2"
 tempfile = "3"
-reqwest = { version = "0.12", features = ["blocking", "json", "multipart"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "charset", "http2", "json", "macos-system-configuration", "multipart", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"

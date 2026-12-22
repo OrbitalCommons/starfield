@@ -62,9 +62,10 @@ sgp4 = "2.3.0"
 tempfile = { version = "3.8", optional = true }
 
 
-# Browser consumers supply data as bytes instead of using the native downloader.
+# Browser consumers supply data as bytes instead of using the native downloader;
+# native consumers opt in through the `download` feature.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-reqwest = { version = "0.12", features = ["blocking", "json", "multipart"] }
+reqwest = { version = "0.12", features = ["blocking", "charset", "http2", "json", "macos-system-configuration", "multipart", "rustls-tls"], default-features = false, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.3", features = ["wasm_js"] }
@@ -80,10 +81,14 @@ vsop87 = "3"
 
 [features]
 default = ["datastore"]
+# Native HTTP downloads (rustls-only `reqwest`). Without it, and on wasm32,
+# the downloaders return `Unsupported` and data must already be on disk or
+# be supplied as bytes.
+download = ["dep:reqwest"]
 # Resolve data files through the organisation's pull-through cache
 # (local disk -> ephemeris server -> upstream). Off: the legacy direct
 # downloader with a flat ~/.cache/starfield/ layout.
-datastore = ["dep:starfield-datastore", "dep:url", "dep:sha2", "dep:tempfile"]
+datastore = ["download", "dep:starfield-datastore", "dep:url", "dep:sha2", "dep:tempfile"]
 python-tests = ["pyo3", "anyhow"]
 # Optional traits for per-band photometry, measured radial surface-brightness
 # profiles, and isophote shape series. Gated behind a feature so consumers
