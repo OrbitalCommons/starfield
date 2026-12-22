@@ -10,7 +10,8 @@ for WebAssembly. It covers:
 
 - **Time scales**: UTC, TAI, TT, TDB, UT1 with leap seconds and ΔT.
 - **Ephemerides**: JPL SPICE SPK/PCK kernels (DE440 and others), or kernel-free
-  analytic Sun, Moon, planets and Pluto (VSOP87, ELP-2000/82) with the `analytic` feature.
+  analytic Sun, Moon, planets and Pluto (VSOP87, ELP-2000/82), plus 19 planetary
+  moons for 2000–2050, with the `analytic` feature.
 - **Coordinates**: ICRS, ecliptic, galactic, ITRS, topocentric alt/az, IAU
   body-fixed frames, precession, nutation, aberration and light-time.
 - **Satellites**: SGP4 propagation from TLEs or OMM JSON, rise/culminate/set events and sub-points.
@@ -61,7 +62,7 @@ are in [`crates/starfield/examples`](https://github.com/OrbitalCommons/starfield
 |---|---|
 | `datastore` (default) | Cached downloads of kernels and catalog files |
 | `download` | Direct kernel and catalog downloads without the cache (implied by `datastore`) |
-| `analytic` | Kernel-free Sun, Moon, planet and Pluto positions |
+| `analytic` | Kernel-free Sun, Moon, planet and Pluto positions, and 19 planetary moons for 2000–2050 |
 | `catalogs` | `gaia`, `gaia-extended`, `bright-galaxies`, `hipparcos`, `mast`, `nsa` |
 | `gaia-dr4` / `gaia-all` | Gaia DR4 Parquet reader / every Gaia release |
 | `jpl` | `horizons`, `sbdb`, `mpc`, `rubin` |

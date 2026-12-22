@@ -95,7 +95,8 @@ python-tests = ["pyo3", "anyhow"]
 # that only need positions/magnitudes don't pay for the larger trait surface.
 photometry = []
 # Kernel-free analytic ephemeris (VSOP87E planets, Meeus ELP-2000/82 Moon,
-# Meeus Pluto) implementing `positions::Ephemeris`; see `analyticlib`.
+# Meeus Pluto, 19 planetary moons for 2000-2050) implementing
+# `positions::Ephemeris`; see `analyticlib`.
 analytic = []
 
 [[example]]
@@ -104,4 +105,8 @@ required-features = ["analytic"]
 
 [[example]]
 name = "rv_correction"
+required-features = ["analytic"]
+
+[[example]]
+name = "analytic_moons"
 required-features = ["analytic"]

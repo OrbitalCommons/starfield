@@ -2,8 +2,14 @@
 
 ## Unreleased
 
-Breaking for native `default-features = false` builds that download data:
-add `features = ["download"]` to keep the direct downloader.
+Breaking, so this needs the next minor version:
+
+- Native `default-features = false` builds that download data must add
+  `features = ["download"]` to keep the direct downloader.
+- `AnalyticBody` gained a `Satellite` variant, so an exhaustive `match` on it
+  no longer compiles.
+
+Changes:
 
 - Add analytic barycentric RV correction in `toposlib` and a checked generic
   ephemeris variant, including Lorentz and gravitational terms. See
@@ -25,6 +31,20 @@ add `features = ["download"]` to keep the direct downloader.
   `Unsupported` error, as they already did on wasm32. Pure-computation
   consumers and cross-builds (aarch64, armv7, musl) no longer need
   `libssl-dev`.
+- Kernel-free planetary moons (`analytic` feature): Phobos, Deimos, Io,
+  Europa, Ganymede, Callisto, Mimas, Enceladus, Tethys, Dione, Rhea, Titan,
+  Iapetus, Ariel, Umbriel, Titania, Oberon, Miranda and Triton resolve by
+  NAIF name or ID through `AnalyticEphemeris`, so `observe("io", ...)` works
+  like a planet. New `analyticlib::satellites` with `Satellite` and
+  `planetocentric_km`. The theories are ported, with their MIT notice, from
+  `skyctl-space/skyview`, which fitted them to the JPL satellite
+  ephemerides (12.7 KB table). Moons are placed about their system
+  barycentre with the planet's reflex removed.
+- Valid 2000-01-01 to 2050-01-01 TDB only; any other date is an
+  `OutOfRangeError`. Against JPL Horizons over that window the worst
+  planet-centred error, as seen at the planet's closest approach, is 2.4″
+  for Mimas, 1.4″ for Iapetus and under 0.5″ for the other 17 moons.
+- New example `analytic_moons`.
 
 ## 0.20.1
 

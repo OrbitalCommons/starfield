@@ -1,4 +1,4 @@
-//! Kernel-free analytic ephemeris of the Sun, Moon and planets.
+//! Kernel-free analytic ephemeris of the Sun, Moon, planets and major moons.
 //!
 //! [`AnalyticEphemeris`] implements [`Ephemeris`] from closed-form series, so
 //! the kernel paths — [`Position::observe`], [`Position::apparent`],
@@ -28,10 +28,15 @@
 //!   geocentric on the mean ecliptic of date and added to the VSOP87E Earth.
 //! * Pluto: the Meeus chapter 37 series ([`pluto`]), heliocentric J2000 and
 //!   added to the VSOP87E Sun. Valid 1885–2099 only; other dates are an error.
+//! * 19 planetary moons ([`satellites`]): Phobos, Deimos, the Galilean moons,
+//!   Mimas–Titan and Iapetus, the five major Uranian moons and Triton, from
+//!   theories fitted to the JPL satellite ephemerides, added to Mars or the
+//!   system barycentre. Valid 2000–2050 only; other dates are an error.
 //!
 //! The Moon and Pluto series are ported from `merely-made/turquet` @30833e5,
-//! a fork of `saurvs/astro-rust`; both are MIT licensed and their notice is
-//! kept in those files.
+//! a fork of `saurvs/astro-rust`; the satellite theories from
+//! `skyctl-space/skyview` @f1aab341. All are MIT licensed and their notices
+//! are kept in those files.
 //!
 //! VSOP87 ecliptic coordinates are rotated to equatorial with the
 //! VSOP87-to-FK5 matrix published with VSOP87, and FK5 is taken as ICRS (the
@@ -80,7 +85,10 @@
 
 pub mod moon;
 pub mod pluto;
+pub mod satellites;
 mod vsop87e;
+
+pub use satellites::Satellite;
 
 use nalgebra::Vector3;
 
@@ -90,6 +98,11 @@ use crate::positions::Ephemeris;
 
 /// Half-width of the central difference used for velocities, in days.
 pub const VELOCITY_STEP_DAYS: f64 = 0.01;
+
+/// Half-width of the central difference for the moons' velocities about
+/// their primary, in days. Phobos turns 0.11° in it, so the truncation error
+/// is 7e-7 of its speed (1.4 mm/s).
+pub const SATELLITE_VELOCITY_STEP_DAYS: f64 = 1e-4;
 
 /// Earth/Moon mass ratio, for the Earth–Moon barycentre.
 const EARTH_MOON_MASS_RATIO: f64 = GM_EARTH / GM_MOON;
@@ -123,6 +136,9 @@ pub enum AnalyticBody {
     Neptune,
     /// Pluto (NAIF 9 or 999), 1885–2099 only.
     Pluto,
+    /// A planetary moon (NAIF 401–402, 501–504, 601–606, 608, 701–705,
+    /// 801), 2000–2050 only.
+    Satellite(Satellite),
 }
 
 impl AnalyticBody {
@@ -147,7 +163,7 @@ impl AnalyticBody {
             7 => Self::Uranus,
             8 => Self::Neptune,
             9 | 999 => Self::Pluto,
-            _ => return None,
+            _ => return Satellite::from_naif_id(id).map(Self::Satellite),
         })
     }
 
@@ -190,7 +206,8 @@ struct Memo {
     velocity: Option<Vector3<f64>>,
 }
 
-/// Kernel-free [`Ephemeris`] for the Sun, Moon, planets and Pluto.
+/// Kernel-free [`Ephemeris`] for the Sun, Moon, planets, Pluto and 19
+/// planetary moons.
 ///
 /// It memoises the Earth and the deflectors (Sun, Jupiter, Saturn) by exact
 /// TDB, so the observer, the light-deflecting bodies and the Earth inside the
@@ -259,6 +276,10 @@ impl AnalyticEphemeris {
                 let heliocentric = heliocentric_pluto_au(tdb)?;
                 self.position(AnalyticBody::Sun, tdb)? + heliocentric
             }
+            AnalyticBody::Satellite(satellite) => {
+                let from_primary = satellites::from_primary_checked_km(satellite, tdb)?;
+                self.position(satellite.primary(), tdb)? + from_primary / AU_KM
+            }
             AnalyticBody::SolarSystemBarycenter => Vector3::zeros(),
             _ => match body.series() {
                 Some(series) => vsop87_to_icrs(series.position(tdb)),
@@ -305,6 +326,23 @@ impl AnalyticEphemeris {
                 let rate = central_difference(heliocentric_pluto_au, tdb)?;
                 let (sun, sun_velocity) = self.state(AnalyticBody::Sun, tdb)?;
                 (sun + heliocentric, sun_velocity + rate)
+            }
+            AnalyticBody::Satellite(satellite) => {
+                let from_primary = satellites::from_primary_checked_km(satellite, tdb)?;
+                // Divide by the step the JD grid actually took: near 2.46e6 a
+                // JD is quantised to 40 µs, 2e-6 of this step.
+                let (before, after) = (
+                    tdb - SATELLITE_VELOCITY_STEP_DAYS,
+                    tdb + SATELLITE_VELOCITY_STEP_DAYS,
+                );
+                let rate = (satellites::from_primary_km(satellite, after)
+                    - satellites::from_primary_km(satellite, before))
+                    / (after - before);
+                let (primary, primary_velocity) = self.state(satellite.primary(), tdb)?;
+                (
+                    primary + from_primary / AU_KM,
+                    primary_velocity + rate / AU_KM,
+                )
             }
             AnalyticBody::SolarSystemBarycenter => (Vector3::zeros(), Vector3::zeros()),
             _ => match body.series() {
