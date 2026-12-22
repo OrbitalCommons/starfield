@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Add analytic barycentric RV correction in `toposlib` and a checked generic
+  ephemeris variant, including Lorentz and gravitational terms. See
+  [RV conventions and validation](docs/rv-correction.md).
+- Sexagesimal text accepts Unicode minus, rejects repeated/embedded signs,
+  suppresses a minus on rounded zero and wraps HMS after rounding carry.
+  Generic DMS angles keep their range and never wrap at 90 or 360 degrees.
+
 ## 0.20.1
 
 Released 2026-12-22. No code changes.
