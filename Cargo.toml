@@ -8,6 +8,7 @@ version = "0.20.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/OrbitalCommons/starfield"
+homepage = "https://orbitalcommons.github.io/projects/starfield/"
 
 [workspace.dependencies]
 starfield-core = { version = "=0.20.0", path = "crates/core", default-features = false, features = ["datastore"] }

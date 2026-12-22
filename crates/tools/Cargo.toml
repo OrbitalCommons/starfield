@@ -1,10 +1,14 @@
 [package]
 name = "starfield-tools"
 version.workspace = true
-description = "Command-line tools for Starfield catalogs (excerpt + sharding)"
+description = "Command-line tools for Starfield catalogs: cut Gaia excerpts and shards, and cross-match Hipparcos with Gaia."
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/starfield-tools"
+keywords = ["astronomy", "gaia", "hipparcos", "star-catalog", "cli"]
+categories = ["science", "command-line-utilities"]
 
 [[bin]]
 name = "gaia-excerpt"

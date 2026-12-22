@@ -4,8 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Feature-selected planetary maps and reference spectra"
+homepage.workspace = true
+documentation = "https://docs.rs/starfield-surfaces"
+description = "Planetary surface maps, a reflectance library, planet spectra and the solar spectrum for Starfield, each behind a feature."
 readme = "README.md"
+keywords = ["astronomy", "planetary", "spectra", "reflectance", "albedo"]
+categories = ["science", "aerospace"]
 include = ["src/**", "data/**", "tests/**", "scripts/**/*.py", "Cargo.toml", "README.md", "LICENSE"]
 
 [features]

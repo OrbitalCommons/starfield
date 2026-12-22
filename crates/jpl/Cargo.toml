@@ -4,8 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Feature-selected Solar System data clients"
+homepage.workspace = true
+documentation = "https://docs.rs/starfield-jpl"
+description = "Solar System data clients for Starfield, each behind a feature: JPL Horizons, the JPL Small-Body Database (SBDB), the Minor Planet Center (MPC) and Rubin Observatory."
 readme = "README.md"
+keywords = ["astronomy", "horizons", "asteroids", "minor-planets", "ephemeris"]
+categories = ["science", "aerospace", "api-bindings"]
 include = ["src/**", "data/**", "tests/**", "scripts/**/*.py", "Cargo.toml", "README.md", "LICENSE"]
 
 [features]

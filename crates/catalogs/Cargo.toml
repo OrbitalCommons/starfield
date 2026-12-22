@@ -4,8 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Feature-selected astronomical catalogs and survey clients"
+homepage.workspace = true
+documentation = "https://docs.rs/starfield-catalogs"
+description = "Star and galaxy catalogs for Starfield, each behind a feature: Gaia DR1-DR4 (including DR4 Parquet, covariance and non-single-star orbits), Hipparcos, MAST and NASA-Sloan Atlas, with sky-region selection."
 readme = "README.md"
+keywords = ["astronomy", "gaia", "hipparcos", "star-catalog", "astrometry"]
+categories = ["science", "aerospace"]
 include = ["src/**", "data/**", "tests/**", "scripts/**/*.py", "Cargo.toml", "README.md", "LICENSE"]
 
 [features]
