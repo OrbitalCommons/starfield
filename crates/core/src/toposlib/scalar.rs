@@ -111,17 +111,20 @@ pub fn hour_angle(lst_hours: f64, ra_hours: f64) -> f64 {
 }
 
 /// Format a signed angle in degrees as `[-]dd:mm:ss.sss`.
+///
+/// Rounding carries into larger fields; rounded zero has no minus sign.
+/// This is a generic angle formatter, with no declination-specific range limit.
 pub fn format_dms(degrees: f64, decimals: usize) -> String {
-    format_sexagesimal(degrees, decimals, 2)
+    format_sexagesimal(degrees, decimals, None)
 }
 
 /// Format an angle in hours as `hh:mm:ss.sss`, wrapped to `[0, 24)`.
 pub fn format_hms(hours: f64, decimals: usize) -> String {
-    format_sexagesimal(hours.rem_euclid(24.0), decimals, 2)
+    format_sexagesimal(hours.rem_euclid(24.0), decimals, Some(24.0))
 }
 
-fn format_sexagesimal(value: f64, decimals: usize, unit_width: usize) -> String {
-    let sign = if value < 0.0 { "-" } else { "" };
+fn format_sexagesimal(value: f64, decimals: usize, wrap: Option<f64>) -> String {
+    let unit_width = 2;
     let v = value.abs();
     let mut whole = v.trunc();
     let mut minutes = (v - whole) * 60.0;
@@ -140,6 +143,15 @@ fn format_sexagesimal(value: f64, decimals: usize, unit_width: usize) -> String 
         minutes -= 60.0;
         whole += 1.0;
     }
+    if let Some(period) = wrap {
+        whole = whole.rem_euclid(period);
+    }
+    // Suppress negative zero only when the displayed value rounds to zero.
+    let sign = if value < 0.0 && (whole != 0.0 || minutes != 0.0 || seconds != 0.0) {
+        "-"
+    } else {
+        ""
+    };
     format!(
         "{sign}{whole:0unit_width$.0}:{minutes:02.0}:{seconds:0width$.decimals$}",
         width = if decimals > 0 { decimals + 3 } else { 2 },
@@ -150,6 +162,7 @@ fn format_sexagesimal(value: f64, decimals: usize, unit_width: usize) -> String 
 ///
 /// A leading `-` applies to the whole angle, not just the degrees field — the usual
 /// trap, since `-00:30:00` must come out negative even though the degrees field is 0.
+/// Unicode minus U+2212 is accepted; additional signs are rejected.
 pub fn parse_dms(text: &str) -> Option<f64> {
     parse_sexagesimal(text)
 }
@@ -164,8 +177,14 @@ fn parse_sexagesimal(text: &str) -> Option<f64> {
     if trimmed.is_empty() {
         return None;
     }
-    let negative = trimmed.starts_with('-');
-    let body = trimmed.trim_start_matches(['-', '+']);
+    let negative = trimmed.starts_with(['-', '\u{2212}']);
+    let body = trimmed
+        .strip_prefix(['-', '+', '\u{2212}'])
+        .unwrap_or(trimmed);
+    // Signs are permitted only once, at the start, never as field separators.
+    if body.contains(['-', '+', '\u{2212}']) {
+        return None;
+    }
     let fields: Vec<&str> = body
         .split(|c: char| !(c.is_ascii_digit() || c == '.'))
         .filter(|s| !s.is_empty())
@@ -226,6 +245,58 @@ mod tests {
         assert_eq!(parse_dms("10:00:61"), None);
         assert_eq!(parse_dms(""), None);
         assert_eq!(parse_dms("1:2:3:4"), None);
+    }
+
+    #[test]
+    fn unicode_minus_preserves_negative_subdegree_angles() {
+        for parse in [parse_dms, parse_hms] {
+            assert_eq!(parse(" −00:30:00 "), Some(-0.5));
+            assert_eq!(parse("−05:23:28"), parse("-05:23:28"));
+        }
+    }
+
+    #[test]
+    fn doubled_or_embedded_signs_are_rejected() {
+        for text in [
+            "+-05:00:00",
+            "--05:00:00",
+            "++05:00:00",
+            "-+05:00:00",
+            "−-05:00:00",
+            "+ −05:00:00",
+            "05:-30:00",
+        ] {
+            assert_eq!(parse_dms(text), None, "{text}");
+            assert_eq!(parse_hms(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn rounded_zero_has_no_negative_sign() {
+        assert_eq!(format_dms(-0.0001, 0), "00:00:00");
+        assert_eq!(format_dms(-0.0, 3), "00:00:00.000");
+        assert_eq!(format_dms(-0.0001, 3), "-00:00:00.360");
+    }
+
+    #[test]
+    fn carry_wraps_hours_but_never_degrees() {
+        assert_eq!(format_hms(23.99999, 0), "00:00:00");
+        assert_eq!(
+            format_hms(23.0 + 59.0 / 60.0 + 59.9999 / 3600.0, 3),
+            "00:00:00.000"
+        );
+        for sign in [1.0, -1.0] {
+            let degrees = sign * (89.0 + 59.0 / 60.0 + 59.9999 / 3600.0);
+            assert_eq!(
+                format_dms(degrees, 3),
+                if sign > 0.0 {
+                    "90:00:00.000"
+                } else {
+                    "-90:00:00.000"
+                }
+            );
+        }
+        assert_eq!(format_dms(180.0, 0), "180:00:00");
     }
 
     #[test]

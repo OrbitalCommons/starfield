@@ -96,3 +96,7 @@ analytic = []
 [[example]]
 name = "analytic_sky"
 required-features = ["analytic"]
+
+[[example]]
+name = "rv_correction"
+required-features = ["analytic"]

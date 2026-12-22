@@ -23,6 +23,11 @@
 use nalgebra::Vector3;
 use std::f64::consts::PI;
 
+mod rv;
+#[cfg(feature = "analytic")]
+pub use rv::rv_correction_mps;
+pub use rv::rv_correction_mps_with_ephemeris;
+
 pub mod scalar;
 pub use scalar::{
     altaz_from_ha_dec, format_dms, format_hms, ha_dec_from_alt_az, hour_angle, parse_dms, parse_hms,
