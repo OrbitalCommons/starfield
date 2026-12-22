@@ -3,12 +3,14 @@ name = "starfield-core"
 version.workspace = true
 edition = "2021"
 authors = ["Matthew Goodman"]
-description = "Astronomical data reduction toolkit with star catalogs, coordinate systems, and star finding algorithms (inspired by skyfield)"
-repository = "https://github.com/OrbitalCommons/starfield"
+description = "Core of the Starfield astronomy toolkit: time scales, coordinate frames, precession and nutation, JPL SPICE and analytic ephemerides, SGP4 satellites, almanac and eclipses, catalog traits and star finding. Most users want the `starfield` crate."
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/starfield-core"
 license = "MIT"
 readme = "README.md"
-keywords = ["astronomy", "catalog", "stars", "celestial", "skyfield"]
-categories = ["science"]
+keywords = ["astronomy", "ephemeris", "skyfield", "astrometry", "coordinates"]
+categories = ["science", "aerospace", "date-and-time"]
 include = ["src/**", "Cargo.toml", "README.md", "LICENSE"]
 
 [dependencies]

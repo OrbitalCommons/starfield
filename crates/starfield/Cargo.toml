@@ -4,8 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Astronomical calculations, catalogs, and data clients"
+homepage.workspace = true
+documentation = "https://docs.rs/starfield"
+description = "Pure-Rust positional astronomy in the spirit of Skyfield: time scales, coordinate frames, JPL SPICE and analytic ephemerides, SGP4 satellites, almanac and eclipses, plus Gaia DR1-DR4, Hipparcos and JPL Horizons/SBDB/MPC data clients. Builds for WebAssembly."
 readme = "README.md"
+keywords = ["astronomy", "ephemeris", "skyfield", "astrometry", "gaia"]
+categories = ["science", "aerospace", "date-and-time", "wasm"]
 include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "README.md", "LICENSE"]
 
 [dependencies]
@@ -111,3 +115,6 @@ required-features = ["gaia-all", "planet-maps", "planet-spectra", "mast", "hippa
 [[example]]
 name = "datastore_manifest"
 required-features = ["gaia-all", "planet-maps", "planet-spectra", "mast"]
+
+[package.metadata.docs.rs]
+features = ["all-data", "analytic", "photometry", "mpc-parallel"]
