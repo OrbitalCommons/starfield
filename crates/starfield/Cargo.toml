@@ -21,6 +21,7 @@ starfield-core = { version = "=0.20.1", path = "../core", default-features = fal
 [features]
 default = ["datastore"]
 datastore = ["starfield-core/datastore"]
+download = ["starfield-core/download"]
 photometry = ["starfield-core/photometry"]
 analytic = ["starfield-core/analytic"]
 python-tests = ["starfield-core/python-tests", "dep:pyo3", "dep:anyhow"]
@@ -64,7 +65,7 @@ lazy_static = "1.4"         # Lazy initialization
 ndarray = "0.17"            # N-dimensional arrays
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-reqwest = { version = "0.12", features = ["blocking", "json", "multipart"] }
+reqwest = { version = "0.12", features = ["blocking", "charset", "http2", "json", "macos-system-configuration", "multipart", "rustls-tls"], default-features = false }
 flate2 = "1.0"                                          # GZip compression
 rand = "0.9"                                            # Random number generation for synthetic data
 md5 = "0.7"                                             # MD5 checksum calculation

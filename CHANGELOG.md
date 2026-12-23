@@ -2,12 +2,29 @@
 
 ## Unreleased
 
+Breaking for native `default-features = false` builds that download data:
+add `features = ["download"]` to keep the direct downloader.
+
 - Add analytic barycentric RV correction in `toposlib` and a checked generic
   ephemeris variant, including Lorentz and gravitational terms. See
   [RV conventions and validation](docs/rv-correction.md).
 - Sexagesimal text accepts Unicode minus, rejects repeated/embedded signs,
   suppresses a minus on rounded zero and wraps HMS after rounding carry.
   Generic DMS angles keep their range and never wrap at 90 or 360 degrees.
+- `reqwest` is now rustls-only (`default-features = false` plus
+  `rustls-tls`) in the workspace, `starfield-core` and the `starfield`
+  dev-dependencies. No build links OpenSSL or `native-tls` any more, and the
+  bundled `webpki-roots` replaces the OS trust store for starfield's own
+  downloads. Before, `default-tls` won feature unification and silently
+  overrode `starfield-datastore`'s rustls choice.
+- New `download` feature in `starfield-core` (and `starfield`) gates the HTTP
+  client on native targets as well as wasm32. `datastore`, and so the
+  default feature set, implies it, so default builds are unchanged.
+  `starfield-core` with `default-features = false` now compiles no `reqwest`
+  (226 → 111 packages), and its download functions return an
+  `Unsupported` error, as they already did on wasm32. Pure-computation
+  consumers and cross-builds (aarch64, armv7, musl) no longer need
+  `libssl-dev`.
 
 ## 0.20.1
 

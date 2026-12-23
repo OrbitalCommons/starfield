@@ -80,7 +80,8 @@ names; the shards and MD5 manifests themselves are artifacts. A resolved
 shard is exposed under its archive name in `~/.cache/starfield/gaia/` (a hard
 link to the validated blob), so readers that detect gzip from the `.gz`
 suffix keep working. A build with
-`default-features = false` keeps the old direct downloader.
+`default-features = false, features = ["download"]` keeps the old direct
+downloader; `default-features = false` alone links no HTTP client.
 
 ## Live tests
 

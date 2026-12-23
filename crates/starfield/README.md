@@ -60,6 +60,7 @@ are in [`crates/starfield/examples`](https://github.com/OrbitalCommons/starfield
 | Feature | Enables |
 |---|---|
 | `datastore` (default) | Cached downloads of kernels and catalog files |
+| `download` | Direct kernel and catalog downloads without the cache (implied by `datastore`) |
 | `analytic` | Kernel-free Sun, Moon, planet and Pluto positions |
 | `catalogs` | `gaia`, `gaia-extended`, `bright-galaxies`, `hipparcos`, `mast`, `nsa` |
 | `gaia-dr4` / `gaia-all` | Gaia DR4 Parquet reader / every Gaia release |
