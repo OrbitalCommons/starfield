@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.21.0
 
-Breaking, so this needs the next minor version:
+Released 2026-12-24.
+
+Breaking:
 
 - Native `default-features = false` builds that download data must add
   `features = ["download"]` to keep the direct downloader.

@@ -16,7 +16,7 @@ direct downloads without the pull-through cache.
 
 ## Browser WebAssembly
 
-Use `starfield-core = { version = "0.20.1", default-features = false }` for
+Use `starfield-core = { version = "0.21.0", default-features = false }` for
 `wasm32-unknown-unknown`. Native downloads, filesystem caches, and the `datastore`
 feature are not available in the browser. Supply host-fetched data to in-memory
 parsers such as `jplephem::spk::SPK::from_bytes`; the JavaScript random backend is
