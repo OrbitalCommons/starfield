@@ -7,9 +7,6 @@
 use super::inertial::{Equatorial, InertialFrame};
 use crate::coordinates::cartesian::Cartesian3;
 use nalgebra::Vector3;
-use rand::rngs::StdRng;
-use rand::seq::SliceRandom;
-use rand::SeedableRng;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::FRAC_PI_2;
 
@@ -210,11 +207,25 @@ fn any_perpendicular(v: &Vector3<f64>) -> Vector3<f64> {
     }
 }
 
+/// Fixed Fisher-Yates shuffle driven by SplitMix64. Welzl's expected linear
+/// time only needs an order unrelated to the input's.
+fn shuffle(pts: &mut [Vector3<f64>]) {
+    let mut state: u64 = 0x5ca1ab1e;
+    for i in (1..pts.len()).rev() {
+        state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^= z >> 31;
+        pts.swap(i, (z % (i as u64 + 1)) as usize);
+    }
+}
+
 /// Exact minimum enclosing cap centre, or `None` when the minimum cap is
 /// not smaller than a hemisphere.
 fn welzl(vectors: &[Vector3<f64>]) -> Option<Vector3<f64>> {
     let mut pts = vectors.to_vec();
-    pts.shuffle(&mut StdRng::seed_from_u64(0x5ca1ab1e));
+    shuffle(&mut pts);
 
     let mut cap = Cap::point(&pts[0]);
     for i in 1..pts.len() {
@@ -259,6 +270,8 @@ mod tests {
     use super::*;
     use crate::framelib::random::RandomEquatorial;
     use approx::assert_abs_diff_eq;
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
     use std::f64::consts::PI;
 
     fn deg(ra: f64, dec: f64) -> Equatorial {

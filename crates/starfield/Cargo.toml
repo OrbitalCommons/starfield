@@ -13,15 +13,18 @@ categories = ["science", "aerospace", "date-and-time", "wasm"]
 include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "README.md", "LICENSE"]
 
 [dependencies]
-starfield-catalogs = { version = "=0.21.0", path = "../catalogs", optional = true, default-features = false }
-starfield-jpl = { version = "=0.21.0", path = "../jpl", optional = true, default-features = false }
-starfield-surfaces = { version = "=0.21.0", path = "../surfaces", optional = true, default-features = false }
-starfield-core = { version = "=0.21.0", path = "../core", default-features = false }
+starfield-catalogs = { version = "=0.22.0", path = "../catalogs", optional = true, default-features = false }
+starfield-jpl = { version = "=0.22.0", path = "../jpl", optional = true, default-features = false }
+starfield-surfaces = { version = "=0.22.0", path = "../surfaces", optional = true, default-features = false }
+starfield-core = { version = "=0.22.0", path = "../core", default-features = false }
 
 [features]
-default = ["datastore"]
+default = ["datastore", "image", "random", "units"]
 datastore = ["starfield-core/datastore"]
 download = ["starfield-core/download"]
+image = ["starfield-core/image"]
+random = ["starfield-core/random"]
+units = ["starfield-core/units"]
 photometry = ["starfield-core/photometry"]
 analytic = ["starfield-core/analytic"]
 python-tests = ["starfield-core/python-tests", "dep:pyo3", "dep:anyhow"]
@@ -84,6 +87,22 @@ uom = "0.37.0"
 sgp4 = "2.3.0"
 tempfile = "3"
 approx = "0.5"
+
+[[example]]
+name = "gaia_catalog"
+required-features = ["random"]
+
+[[example]]
+name = "hipparcos"
+required-features = ["random"]
+
+[[example]]
+name = "starfinders_demo"
+required-features = ["image"]
+
+[[example]]
+name = "synthetic_catalog"
+required-features = ["random"]
 
 [[example]]
 name = "horizons_lookup"

@@ -21,6 +21,7 @@ pub mod eclipselib;
 pub mod elementslib;
 pub mod errors;
 pub mod framelib;
+#[cfg(feature = "image")]
 pub mod image;
 pub mod jplephem;
 pub mod jplephem_ext;
@@ -43,6 +44,7 @@ pub mod statslib;
 pub mod surveylib;
 pub mod time;
 pub mod toposlib;
+#[cfg(feature = "units")]
 pub mod units;
 
 // Re-export commonly used types
@@ -160,6 +162,7 @@ impl Loader {
     }
 
     /// Load the Gaia catalog in synthetic mode (for testing or when real data is unavailable)
+    #[cfg(feature = "random")]
     pub fn load_synthetic_gaia_catalog(&self) -> catalogs::GaiaCatalog {
         catalogs::GaiaCatalog::create_synthetic()
     }

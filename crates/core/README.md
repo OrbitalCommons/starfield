@@ -14,11 +14,18 @@ the download functions return an unsupported-operation error and data must
 already be on disk or be passed in as bytes. Add `features = ["download"]` for
 direct downloads without the pull-through cache.
 
+## Small builds
+
+`default-features = false` compiles only the calculations and file readers. Add
+back what you use: `image` for star finding, `random` for synthetic catalogs and
+Monte Carlo tests, `units` for `uom` quantities, `analytic` for kernel-free
+positions.
+
 ## Browser WebAssembly
 
-Use `starfield-core = { version = "0.21.0", default-features = false }` for
+Use `starfield-core = { version = "0.22.0", default-features = false }` for
 `wasm32-unknown-unknown`. Native downloads, filesystem caches, and the `datastore`
 feature are not available in the browser. Supply host-fetched data to in-memory
-parsers such as `jplephem::spk::SPK::from_bytes`; the JavaScript random backend is
-selected automatically. CI checks both the core and the `starfield` facade on
+parsers such as `jplephem::spk::SPK::from_bytes`; the `random` feature selects the
+JavaScript random backend. CI checks both the core and the `starfield` facade on
 this target without default features.

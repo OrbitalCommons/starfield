@@ -16,6 +16,7 @@ pub mod minimal_catalog;
 pub mod photometry;
 #[cfg(feature = "photometry")]
 pub mod radial_profile;
+#[cfg(any(test, feature = "random"))]
 pub mod synthetic;
 
 pub use features::{FeatureCatalog, FeatureType, SkyFeature};
@@ -28,14 +29,19 @@ pub use minimal_catalog::{MinimalCatalog, MinimalStar, ProgressUpdate};
 pub use photometry::{Band, Photometry};
 #[cfg(feature = "photometry")]
 pub use radial_profile::RadialProfile;
+#[cfg(any(test, feature = "random"))]
 pub use synthetic::orbits::{InclinationModel, SyntheticOrbit, SyntheticOrbitPopulation};
+#[cfg(any(test, feature = "random"))]
 pub use synthetic::{
     create_fov_catalog, create_synthetic_catalog, MagnitudeDistribution, SpatialDistribution,
     SyntheticCatalogConfig,
 };
 
+#[cfg(any(test, feature = "random"))]
 use rand::distr::{Distribution, Uniform};
+#[cfg(any(test, feature = "random"))]
 use rand::rngs::StdRng;
+#[cfg(any(test, feature = "random"))]
 use rand::SeedableRng;
 use std::path::PathBuf;
 
@@ -430,6 +436,7 @@ pub enum CatalogSource {
     /// Minimal catalog with specified path (checks relative path and cache)
     Minimal(PathBuf),
     /// Random synthetic stars with specified seed and count
+    #[cfg(any(test, feature = "random"))]
     Random { seed: u64, count: usize },
 }
 
@@ -443,6 +450,7 @@ pub fn get_stars_in_window(
     let dec_deg = position.dec_degrees();
 
     match source {
+        #[cfg(any(test, feature = "random"))]
         CatalogSource::Random { seed, count } => {
             println!("Using synthetic stars ({})", count);
             println!("Seed: {}", seed);
@@ -489,6 +497,7 @@ pub fn get_stars_in_window(
 }
 
 /// Generate synthetic stars for testing without a catalog
+#[cfg(any(test, feature = "random"))]
 fn generate_synthetic_stars(
     count: usize,
     center_ra: f64,

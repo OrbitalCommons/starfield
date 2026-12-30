@@ -18,7 +18,10 @@ pub mod timeseries;
 
 pub use circular::{
     circular_mean, circular_std, kuiper_p_value, kuiper_statistic, mean_resultant_length,
-    monte_carlo_joint_significance, monte_carlo_joint_significance_with, rayleigh_p_value,
-    rayleigh_z, wrap_to_pi, JointSignificance,
+    rayleigh_p_value, rayleigh_z, wrap_to_pi,
+};
+#[cfg(feature = "random")]
+pub use circular::{
+    monte_carlo_joint_significance, monte_carlo_joint_significance_with, JointSignificance,
 };
 pub use timeseries::{measure_diffusion, median_absolute_deviation, uniform_filter};

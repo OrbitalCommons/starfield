@@ -250,6 +250,7 @@ impl Default for HipparcosCatalog {
 
 impl HipparcosCatalog {
     /// Create a synthetic star catalog for testing
+    #[cfg(any(test, feature = "random"))]
     pub fn create_synthetic() -> Self {
         let mut catalog = Self {
             stars: HashMap::new(),
