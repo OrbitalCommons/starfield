@@ -23,7 +23,7 @@ positions.
 
 ## Browser WebAssembly
 
-Use `starfield-core = { version = "0.22.0", default-features = false }` for
+Use `starfield-core = { version = "0.23.0", default-features = false }` for
 `wasm32-unknown-unknown`. Native downloads, filesystem caches, and the `datastore`
 feature are not available in the browser. Supply host-fetched data to in-memory
 parsers such as `jplephem::spk::SPK::from_bytes`; the `random` feature selects the

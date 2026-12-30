@@ -13,10 +13,10 @@ categories = ["science", "aerospace", "date-and-time", "wasm"]
 include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "README.md", "LICENSE"]
 
 [dependencies]
-starfield-catalogs = { version = "=0.22.0", path = "../catalogs", optional = true, default-features = false }
-starfield-jpl = { version = "=0.22.0", path = "../jpl", optional = true, default-features = false }
-starfield-surfaces = { version = "=0.22.0", path = "../surfaces", optional = true, default-features = false }
-starfield-core = { version = "=0.22.0", path = "../core", default-features = false }
+starfield-catalogs = { version = "=0.23.0", path = "../catalogs", optional = true, default-features = false }
+starfield-jpl = { version = "=0.23.0", path = "../jpl", optional = true, default-features = false }
+starfield-surfaces = { version = "=0.23.0", path = "../surfaces", optional = true, default-features = false }
+starfield-core = { version = "=0.23.0", path = "../core", default-features = false }
 
 [features]
 default = ["datastore", "image", "random", "units"]
@@ -61,7 +61,7 @@ optional = true
 
 [dev-dependencies]
 starfield-datastore.workspace = true
-nalgebra = "0.32"           # Linear algebra
+nalgebra = "0.35"           # Linear algebra
 time = "0.3"                # Time handling
 num = "0.4"                 # Numerical types
 lazy_static = "1.4"         # Lazy initialization

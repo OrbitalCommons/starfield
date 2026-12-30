@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.23.0
+
+Released 2026-12-30.
+
+Breaking:
+
+- `nalgebra` moves from 0.32 to 0.35. Starfield's positions, velocities and
+  rotation matrices are `nalgebra` types, so code that passes them to its own
+  `nalgebra` must move to 0.35 as well. It needs Rust 1.89 or newer.
+
+No other API change, and no change in results.
+
 ## 0.22.0
 
 Released 2026-12-30.
