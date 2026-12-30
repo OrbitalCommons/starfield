@@ -28,7 +28,7 @@ Results are checked against Skyfield in the test suite.
 ## Install
 
 ```toml
-starfield = { version = "0.21", features = ["catalogs", "jpl"] }
+starfield = { version = "0.22", features = ["catalogs", "jpl"] }
 ```
 
 ## Example
@@ -62,6 +62,9 @@ are in [`crates/starfield/examples`](https://github.com/OrbitalCommons/starfield
 |---|---|
 | `datastore` (default) | Cached downloads of kernels and catalog files |
 | `download` | Direct kernel and catalog downloads without the cache (implied by `datastore`) |
+| `image` (default) | Star finding in images (`starfield::image`) |
+| `random` (default) | Synthetic catalogs and orbits, `RandomEquatorial`, Monte Carlo significance tests |
+| `units` (default) | Type-safe quantities built on `uom` (`starfield::units`) |
 | `analytic` | Kernel-free Sun, Moon, planet and Pluto positions, and 19 planetary moons for 2000–2050 |
 | `catalogs` | `gaia`, `gaia-extended`, `bright-galaxies`, `hipparcos`, `mast`, `nsa` |
 | `gaia-dr4` / `gaia-all` | Gaia DR4 Parquet reader / every Gaia release |
@@ -83,12 +86,12 @@ Old per-source package users should migrate to facade features.
 For `wasm32-unknown-unknown`, use the portable core without native data services:
 
 ```toml
-starfield = { version = "0.21", default-features = false }
+starfield = { version = "0.22", default-features = false }
 ```
 
 Coordinate and time calculations and in-memory parsers are available. For example,
 `starfield::jplephem::spk::SPK::from_bytes` accepts an ephemeris downloaded by the
-host. The JavaScript entropy backend is selected automatically for this target.
+host. The `random` feature selects the JavaScript entropy backend on this target.
 The `datastore` default and network datasource features remain native-only;
 filesystem caches and memory-mapped file APIs are not browser storage APIs.
 Blocking download implementations return an unsupported-operation error on WASM.

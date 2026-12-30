@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.22.0
+
+Released 2026-12-30.
+
+Builds with `default-features = false` now compile 49 dependencies instead of
+96. Default builds keep the same API.
+
+Breaking, only with `default-features = false`. Add the feature back if you use:
+
+- `image`: the `image` module (star finding).
+- `units`: the `units` module.
+- `random`: `catalogs::synthetic`, `CatalogSource::Random`,
+  `HipparcosCatalog::create_synthetic`, `GaiaCatalog::create_synthetic`,
+  `Loader::load_synthetic_gaia_catalog`, `framelib::random` and the
+  `monte_carlo_joint_significance` functions in `statslib`. On wasm32 it also
+  selects the JavaScript entropy backend.
+- `download`: `download_gaia_file` on an archived shard that is already on
+  disk. It checks the MD5, and that code now comes with this feature. Reading
+  the file with `Loader::load_gaia_catalog_from_file` still works.
+
+Changes:
+
+- `starfield-core` no longer depends on `time`, `num`, `log` or `clap`, which
+  it did not use. `base64` comes only with `python-tests`.
+- `SphericalCap::enclosing` shuffles its input with a built-in generator
+  instead of `rand`. Results can differ in the last few digits.
+
 ## 0.21.0
 
 Released 2026-12-24.

@@ -360,6 +360,7 @@ impl GaiaCatalog {
     }
 
     /// Create a synthetic Gaia catalog for testing
+    #[cfg(any(test, feature = "random"))]
     pub fn create_synthetic() -> Self {
         use rand::rngs::StdRng;
         use rand::{Rng, SeedableRng};

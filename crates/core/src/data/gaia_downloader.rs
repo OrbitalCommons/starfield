@@ -5,7 +5,9 @@
 use std::collections::HashMap;
 use std::env;
 use std::fs::{self, File};
-use std::io::{self, BufRead, BufReader, Read};
+#[cfg(feature = "download")]
+use std::io::Read;
+use std::io::{self, BufRead, BufReader};
 #[cfg(all(
     not(feature = "datastore"),
     feature = "download",
@@ -168,7 +170,21 @@ fn download_file<P: AsRef<Path>>(url: &str, path: P) -> Result<()> {
     Ok(())
 }
 
+/// Without `download` there is no MD5 implementation, so an archived shard
+/// cannot be vouched for.
+#[cfg(not(feature = "download"))]
+fn calculate_md5<P: AsRef<Path>>(path: P) -> Result<String> {
+    Err(StarfieldError::IoError(io::Error::new(
+        io::ErrorKind::Unsupported,
+        format!(
+            "verifying {} needs starfield's `download` feature",
+            path.as_ref().display()
+        ),
+    )))
+}
+
 /// Calculate MD5 checksum of a file
+#[cfg(feature = "download")]
 fn calculate_md5<P: AsRef<Path>>(path: P) -> Result<String> {
     let mut file = File::open(path).map_err(StarfieldError::IoError)?;
     let mut buffer = [0; 1024 * 1024]; // 1MB buffer

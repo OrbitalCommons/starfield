@@ -9,7 +9,9 @@
 //! Reference: Mardia & Jupp (2000), "Directional Statistics"; Fisher (1993)
 
 use crate::constants::TAU;
+#[cfg(any(test, feature = "random"))]
 use crate::StarfieldError;
+#[cfg(any(test, feature = "random"))]
 use rand::Rng;
 
 /// Circular mean of a set of angles (radians). Returns a value in [0, 2π).
@@ -221,6 +223,7 @@ pub fn wrap_to_pi(angle: f64) -> f64 {
 }
 
 /// Result of a Monte Carlo joint-significance test of two angle families.
+#[cfg(any(test, feature = "random"))]
 #[derive(Debug, Clone)]
 pub struct JointSignificance {
     /// Observed Rayleigh z-statistic of the first angle set
@@ -261,6 +264,7 @@ pub struct JointSignificance {
 /// let result = monte_carlo_joint_significance(&a, &b, 2000, &mut rng);
 /// assert!(result.p_joint < 0.01);
 /// ```
+#[cfg(any(test, feature = "random"))]
 pub fn monte_carlo_joint_significance(
     angles_a: &[f64],
     angles_b: &[f64],
@@ -334,6 +338,7 @@ pub fn monte_carlo_joint_significance(
 /// .unwrap();
 /// assert!(result.p_joint <= result.p_a.min(result.p_b));
 /// ```
+#[cfg(any(test, feature = "random"))]
 pub fn monte_carlo_joint_significance_with<R: Rng, F: FnMut(&mut R) -> (f64, f64)>(
     angles_a: &[f64],
     angles_b: &[f64],

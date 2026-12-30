@@ -1,6 +1,7 @@
 pub mod attitude;
 mod frame_rotations;
 pub mod inertial;
+#[cfg(any(test, feature = "random"))]
 pub mod random;
 pub mod spherical_cap;
 

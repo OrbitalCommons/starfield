@@ -10,6 +10,23 @@ GROUPS = {
     "surfaces": {"planet-maps", "reflectance-library", "planet-spectra", "solar-spectrum"},
 }
 
+# Dependencies that must stay behind a feature, and the core features that
+# may pull each one in. Datasource features may bring their own.
+OPTIONAL = {
+    "base64": {"download", "datastore"},
+    "clap": set(),
+    "image": {"image"},
+    "indicatif": {"download", "datastore"},
+    "md5": {"download", "datastore"},
+    "ndarray": {"image"},
+    "num": set(),
+    "rand": {"random"},
+    "reqwest": {"download", "datastore"},
+    "time": {"datastore"},
+    "uom": {"units"},
+}
+CORE_FEATURES = {"", "analytic", "datastore", "download", "image", "photometry", "random", "units"}
+
 
 def main():
     metadata = json.loads(subprocess.check_output([
@@ -37,6 +54,9 @@ def main():
         fits = feature in {"mast", "nsa", "radial-profiles", "catalogs", "all-data"}
         assert ("arrow" in packages) == gaia, (feature, "unexpected Arrow dependency")
         assert ("fitsio-pure" in packages) == fits, (feature, "unexpected FITS dependency")
+        if feature in CORE_FEATURES:
+            leaked = {d for d, allowed in OPTIONAL.items() if d in packages and feature not in allowed}
+            assert not leaked, (feature, "unexpected dependencies", leaked)
         print(f"{feature or '(no features)'}: groups={','.join(sorted(actual_groups)) or 'none'}, "
               f"Arrow={gaia}, FITS={fits}")
 
