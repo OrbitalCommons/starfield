@@ -15,7 +15,7 @@ include = ["src/**", "Cargo.toml", "README.md", "LICENSE"]
 
 [dependencies]
 # Core astronomical calculations
-nalgebra = "0.32"           # Linear algebra
+nalgebra = "0.35"           # Linear algebra
 lazy_static = "1.4"         # Lazy initialization
 ndarray = { version = "0.17", optional = true }         # N-dimensional arrays
 

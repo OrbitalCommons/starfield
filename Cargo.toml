@@ -4,14 +4,14 @@ members = ["crates/*"]
 default-members = ["crates/starfield"]
 
 [workspace.package]
-version = "0.22.0"
+version = "0.23.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/OrbitalCommons/starfield"
 homepage = "https://orbitalcommons.github.io/projects/starfield/"
 
 [workspace.dependencies]
-starfield-core = { version = "=0.22.0", path = "crates/core", default-features = false, features = ["datastore"] }
+starfield-core = { version = "=0.23.0", path = "crates/core", default-features = false, features = ["datastore"] }
 starfield-datastore = "0.1.1"
 url = "2"
 tempfile = "3"
@@ -20,7 +20,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "1.0"
 base64 = "0.22.1"
-nalgebra = "0.32"
+nalgebra = "0.35"
 log = "0.4"
 flate2 = "1.0"
 md5 = "0.7"

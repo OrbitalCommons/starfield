@@ -3,7 +3,7 @@
 Starfield is a single workspace and release family. Depend on the facade:
 
 ```toml
-starfield = { version = "0.22", features = ["catalogs", "jpl"] }
+starfield = { version = "0.23", features = ["catalogs", "jpl"] }
 ```
 
 The default enables core calculations and datastore support. Optional groups

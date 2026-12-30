@@ -28,7 +28,7 @@ Results are checked against Skyfield in the test suite.
 ## Install
 
 ```toml
-starfield = { version = "0.22", features = ["catalogs", "jpl"] }
+starfield = { version = "0.23", features = ["catalogs", "jpl"] }
 ```
 
 ## Example
@@ -86,7 +86,7 @@ Old per-source package users should migrate to facade features.
 For `wasm32-unknown-unknown`, use the portable core without native data services:
 
 ```toml
-starfield = { version = "0.22", default-features = false }
+starfield = { version = "0.23", default-features = false }
 ```
 
 Coordinate and time calculations and in-memory parsers are available. For example,
